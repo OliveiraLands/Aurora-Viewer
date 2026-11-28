@@ -256,18 +256,37 @@ pub fn apply_touch_style(style: &mut egui::Style, form_factor: FormFactor) {
     apply_touch_style_inner(style, form_factor);
 }
 
+/// Slightly smaller font scale on small mobile screens so more controls fit in
+/// dialogs without clipping. Always `1.0` on desktop.
+pub fn mobile_font_scale(form_factor: FormFactor) -> f32 {
+    if !FormFactor::is_touch_device() {
+        return 1.0;
+    }
+    mobile_font_scale_inner(form_factor)
+}
+
+fn mobile_font_scale_inner(form_factor: FormFactor) -> f32 {
+    match form_factor {
+        FormFactor::CompactPortrait | FormFactor::CompactLandscape => 0.88,
+        FormFactor::Medium => 0.95,
+        FormFactor::Expanded => 1.0,
+    }
+}
+
 fn apply_touch_style_inner(style: &mut egui::Style, form_factor: FormFactor) {
-    let min_h = match form_factor {
-        FormFactor::CompactPortrait | FormFactor::CompactLandscape => 44.0,
-        FormFactor::Medium => 40.0,
-        FormFactor::Expanded => 36.0,
+    let (min_h, btn_pad, item_gap, win_margin, slider_w) = match form_factor {
+        FormFactor::CompactPortrait | FormFactor::CompactLandscape => {
+            (34.0, egui::vec2(7.0, 4.0), egui::vec2(6.0, 4.0), egui::Margin::same(6), 120.0)
+        }
+        FormFactor::Medium => (38.0, egui::vec2(9.0, 5.0), egui::vec2(7.0, 5.0), egui::Margin::same(8), 140.0),
+        FormFactor::Expanded => (36.0, egui::vec2(10.0, 6.0), egui::vec2(8.0, 6.0), egui::Margin::same(8), 160.0),
     };
     style.spacing.interact_size.y = style.spacing.interact_size.y.max(min_h);
     style.spacing.interact_size.x = style.spacing.interact_size.x.max(min_h);
-    style.spacing.button_padding = egui::vec2(10.0, 6.0);
-    style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-    style.spacing.window_margin = egui::Margin::same(8);
-    style.spacing.slider_width = style.spacing.slider_width.max(160.0);
+    style.spacing.button_padding = btn_pad;
+    style.spacing.item_spacing = item_gap;
+    style.spacing.window_margin = win_margin;
+    style.spacing.slider_width = style.spacing.slider_width.max(slider_w);
     style.spacing.scroll = egui::style::ScrollStyle::floating();
     style.spacing.scroll.bar_width = 6.0;
     style.interaction.selectable_labels = false;
@@ -398,6 +417,80 @@ impl TouchNav {
     }
 }
 
+/// Recognizes a stationary single-finger long press over egui UI panels so
+/// mobile users can open right-click context menus in inventory, chat, lists,
+/// and dialogs just like in the 3D world.
+#[derive(Default)]
+pub struct UiLongPress {
+    finger: Option<Finger>,
+}
+
+impl UiLongPress {
+    /// Track a raw touch event over UI. Returns `true` when this `Ended` event
+    /// belongs to a finger that already fired a long press, so callers can
+    /// cancel the primary tap instead of triggering an unintended click.
+    pub fn on_touch(&mut self, phase: winit::event::TouchPhase, id: u64, pos: [f32; 2], now: Instant) -> bool {
+        use winit::event::TouchPhase;
+        match phase {
+            TouchPhase::Started => {
+                if self.finger.is_some() {
+                    // Multi-touch cancels single-finger long press.
+                    self.finger = None;
+                } else {
+                    self.finger = Some(Finger {
+                        id,
+                        start: pos,
+                        pos,
+                        started_at: now,
+                        moved: false,
+                        long_pressed: false,
+                    });
+                }
+                false
+            }
+            TouchPhase::Moved => {
+                if let Some(f) = &mut self.finger
+                    && f.id == id
+                {
+                    f.pos = pos;
+                    if distance(f.start, pos) > TAP_MAX_MOVE_DP {
+                        f.moved = true;
+                    }
+                }
+                false
+            }
+            TouchPhase::Ended => {
+                if self.finger.is_some_and(|f| f.id == id) {
+                    let fired = self.finger.take().is_some_and(|f| f.long_pressed);
+                    return fired;
+                }
+                false
+            }
+            TouchPhase::Cancelled => {
+                if self.finger.is_some_and(|f| f.id == id) {
+                    self.finger = None;
+                }
+                false
+            }
+        }
+    }
+
+    /// Poll for a long press on an idle stationary finger over UI.
+    pub fn poll(&mut self, now: Instant) -> Option<[f32; 2]> {
+        let f = self.finger.as_mut()?;
+        if !f.moved && !f.long_pressed && now.saturating_duration_since(f.started_at) >= LONG_PRESS_AGE {
+            f.long_pressed = true;
+            return Some(f.pos);
+        }
+        None
+    }
+
+    /// Clear any tracked finger.
+    pub fn clear(&mut self) {
+        self.finger = None;
+    }
+}
+
 fn midpoint(a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
     [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]
 }
@@ -463,8 +556,28 @@ mod tests {
 
         let mut mobile_style = egui::Style::default();
         apply_touch_style_inner(&mut mobile_style, FormFactor::CompactPortrait);
-        assert!(mobile_style.spacing.interact_size.y >= 44.0);
+        assert!(mobile_style.spacing.interact_size.y >= 34.0);
+        assert!(mobile_style.spacing.button_padding.x < 10.0);
+        assert!(mobile_font_scale_inner(FormFactor::CompactPortrait) < 1.0);
+        assert_eq!(mobile_font_scale_inner(FormFactor::Expanded), 1.0);
         assert!(mobile_style.spacing.scroll.floating);
+    }
+
+    #[test]
+    fn ui_long_press_fires_once_and_suppresses_primary_release() {
+        let mut lp = UiLongPress::default();
+        let t0 = Instant::now();
+        assert!(!lp.on_touch(TouchPhase::Started, 1, [120.0, 240.0], t0));
+        assert_eq!(lp.poll(t0 + Duration::from_millis(300)), None);
+        assert_eq!(lp.poll(t0 + Duration::from_millis(550)), Some([120.0, 240.0]));
+        assert_eq!(lp.poll(t0 + Duration::from_millis(700)), None);
+        assert!(lp.on_touch(TouchPhase::Ended, 1, [120.0, 240.0], t0 + Duration::from_millis(750)));
+
+        // Moving past threshold cancels long press and does not suppress release.
+        assert!(!lp.on_touch(TouchPhase::Started, 2, [100.0, 100.0], t0));
+        assert!(!lp.on_touch(TouchPhase::Moved, 2, [140.0, 100.0], t0 + Duration::from_millis(100)));
+        assert_eq!(lp.poll(t0 + Duration::from_millis(600)), None);
+        assert!(!lp.on_touch(TouchPhase::Ended, 2, [140.0, 100.0], t0 + Duration::from_millis(650)));
     }
 
     #[test]

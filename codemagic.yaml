@@ -65,6 +65,9 @@ workflows:
         script: |
           chmod +x packaging/android/gradlew
           ./packaging/android/gradlew -p packaging/android bundleRelease assembleRelease
+          if [ -f packaging/android/app/google-services.json ]; then
+            ./packaging/android/gradlew -p packaging/android uploadCrashlyticsSymbolFileRelease
+          fi
     artifacts:
       - packaging/android/app/build/outputs/bundle/release/*.aab
       - packaging/android/app/build/outputs/apk/release/*.apk

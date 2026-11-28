@@ -313,8 +313,13 @@ impl Theme {
             h.size = 15.0;
         }
         let rect = ctx.content_rect();
-        crate::touch::apply_touch_style(&mut style, crate::touch::FormFactor::from_viewport(rect.width(), rect.height()));
-        crate::ui::fonts::set_scale(ctx, self.font_scale.clamp(0.6, 2.0) * extra_font_scale.clamp(0.5, 2.0));
+        let form_factor = crate::touch::FormFactor::from_viewport(rect.width(), rect.height());
+        crate::touch::apply_touch_style(&mut style, form_factor);
+        let mobile_font = crate::touch::mobile_font_scale(form_factor);
+        crate::ui::fonts::set_scale(
+            ctx,
+            self.font_scale.clamp(0.6, 2.0) * extra_font_scale.clamp(0.5, 2.0) * mobile_font,
+        );
         ctx.set_theme(egui::ThemePreference::Dark);
         ctx.all_styles_mut(|s| *s = style.clone());
         ctx.replace_widget_theme::<egui::widget_style::TextEditStyle>(FieldSize);

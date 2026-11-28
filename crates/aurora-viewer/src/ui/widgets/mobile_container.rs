@@ -117,9 +117,39 @@ pub(crate) fn modal_layout(layout: ResponsiveLayout) -> (Vec2, f32, f32) {
     let offset = layout.usable_rect.center() - layout.screen_rect.center();
     let short = layout.usable_rect.height() < 540.0;
     let width_cap = if short { 680.0 } else { 520.0 };
-    let max_width = (layout.usable_rect.width() - 24.0).clamp(240.0, width_cap);
-    let max_height = (layout.usable_rect.height() - 48.0).max(140.0);
+    let pad_x = if layout.form_factor.is_phone() { 16.0 } else { 24.0 };
+    let pad_y = if layout.form_factor.is_phone() { 28.0 } else { 48.0 };
+    let max_width = (layout.usable_rect.width() - pad_x).clamp(240.0, width_cap);
+    let max_height = (layout.usable_rect.height() - pad_y).max(140.0);
     (offset, max_width, max_height)
+}
+
+/// Returns the rect of a small fallback `×` close button placed on a visible
+/// edge of a mobile dialog when its bottom close/cancel button is scrolled out
+/// of view or clipped off-screen.
+pub(crate) fn modal_fallback_close_rect(modal_rect: Rect, usable_rect: Rect, bottom_overflows: bool) -> Option<Rect> {
+    let clipped = modal_rect.bottom() > usable_rect.bottom() + 1.0
+        || modal_rect.top() < usable_rect.top() - 1.0
+        || modal_rect.left() < usable_rect.left() - 1.0
+        || modal_rect.right() > usable_rect.right() + 1.0;
+    if !bottom_overflows && !clipped {
+        return None;
+    }
+    let size = 26.0;
+    let pad = 4.0;
+    let visible = modal_rect.intersect(usable_rect);
+    let anchor = if visible.width() >= size && visible.height() >= size {
+        visible
+    } else {
+        usable_rect
+    };
+    let min_x = usable_rect.left() + pad;
+    let max_x = (usable_rect.right() - size - pad).max(min_x);
+    let min_y = usable_rect.top() + pad;
+    let max_y = (usable_rect.bottom() - size - pad).max(min_y);
+    let x = (anchor.right() - size - pad).clamp(min_x, max_x);
+    let y = (anchor.top() + pad).clamp(min_y, max_y);
+    Some(Rect::from_min_size(Pos2::new(x, y), Vec2::splat(size)))
 }
 
 fn claim_active_slot(ctx: &egui::Context, window_id: Id) -> (bool, bool) {
@@ -434,13 +464,30 @@ mod tests {
         let layout = ResponsiveLayout::compute(screen, SafeInsets::ZERO, 300.0);
         let (offset, max_w, max_h) = modal_layout(layout);
         assert!(offset.y < -100.0, "modal shifts upward above keyboard");
-        assert!((240.0..=366.0).contains(&max_w));
+        assert!((240.0..=374.0).contains(&max_w));
         assert!(max_h <= layout.usable_rect.height());
 
         let landscape = Rect::from_min_size(Pos2::ZERO, Vec2::new(844.0, 390.0));
         let (_, wide_w, short_h) = modal_layout(ResponsiveLayout::compute(landscape, SafeInsets::ZERO, 0.0));
         assert!(wide_w > 520.0, "short landscape screens widen modals");
         assert!(short_h < 390.0);
+    }
+
+    #[test]
+    fn fallback_close_button_appears_only_when_modal_bottom_is_offscreen() {
+        let usable = Rect::from_min_size(Pos2::new(0.0, 24.0), Vec2::new(360.0, 600.0));
+        let fits = Rect::from_min_size(Pos2::new(30.0, 100.0), Vec2::new(300.0, 220.0));
+        assert_eq!(modal_fallback_close_rect(fits, usable, false), None);
+
+        // Content overflows inside ScrollArea (bottom buttons scrolled off-screen).
+        let overflow_btn = modal_fallback_close_rect(fits, usable, true).expect("close button");
+        assert!(usable.contains_rect(overflow_btn));
+        assert!((overflow_btn.right() - (fits.right() - 4.0)).abs() < 0.5);
+
+        // Modal extends below usable_rect and past right edge.
+        let clipped = Rect::from_min_size(Pos2::new(100.0, 400.0), Vec2::new(320.0, 350.0));
+        let clipped_btn = modal_fallback_close_rect(clipped, usable, false).expect("clamped close button");
+        assert!(usable.contains_rect(clipped_btn));
     }
 
     #[test]

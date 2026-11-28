@@ -509,6 +509,7 @@ pub struct App {
     vr_head_pose: Option<aurora_render::HeadPose>,
     mobile_vr: crate::mobile_vr::MobileVr,
     touch_nav: crate::touch::TouchNav,
+    ui_long_press: crate::touch::UiLongPress,
     touch_pad: ui::touch_pad::TouchPadState,
     mobile_hud: ui::mobile_hud::MobileHudState,
     vr_body_follow: crate::camera::vr::BodyFollow,
@@ -2011,6 +2012,7 @@ impl App {
             gpu_losses: Default::default(),
             mobile_vr: Default::default(),
             touch_nav: Default::default(),
+            ui_long_press: Default::default(),
             touch_pad: Default::default(),
             mobile_hud: Default::default(),
             egui_ctx,
@@ -26432,9 +26434,22 @@ impl ApplicationHandler for App {
             self.apply_fullscreen_setting();
             return;
         }
+        let ui_touch_active = self.ui_takes_pointer() || !self.in_world();
         let Some(g) = self.gfx.as_mut() else {
             return;
         };
+        let mut suppress_ui_touch_end = false;
+        if crate::touch::FormFactor::is_touch_device()
+            && let WindowEvent::Touch(touch) = &event
+        {
+            if ui_touch_active {
+                let scale = g.window.scale_factor().max(0.5) as f32;
+                let pos = [touch.location.x as f32 / scale, touch.location.y as f32 / scale];
+                suppress_ui_touch_end = self.ui_long_press.on_touch(touch.phase, touch.id, pos, Instant::now());
+            } else {
+                self.ui_long_press.clear();
+            }
+        }
         let first_event = g.egui_state.egui_input().events.len();
         let resp = if from_outside
             || chat_pass
@@ -26449,6 +26464,10 @@ impl ApplicationHandler for App {
                 consumed: false,
                 repaint: true,
             }
+        } else if suppress_ui_touch_end && let WindowEvent::Touch(touch) = &event {
+            let mut cancelled = *touch;
+            cancelled.phase = winit::event::TouchPhase::Cancelled;
+            g.egui_state.on_window_event(&g.window, &WindowEvent::Touch(cancelled))
         } else {
             self.cursor_shown.event(&event);
             g.egui_state.on_window_event(&g.window, &event)
@@ -26997,6 +27016,29 @@ impl ApplicationHandler for App {
         if self.ui_takes_pointer() || self.mobile_vr.enabled {
             self.touch_nav.clear();
             self.touch_pad.clear();
+            if crate::touch::FormFactor::is_touch_device()
+                && !self.mobile_vr.enabled
+                && let Some(pos) = self.ui_long_press.poll(Instant::now())
+                && let Some(g) = self.gfx.as_mut()
+            {
+                crate::touch::trigger_haptic(crate::touch::HapticKind::LongPress);
+                let pt = egui::pos2(pos[0], pos[1]);
+                let events = &mut g.egui_state.egui_input_mut().events;
+                events.push(egui::Event::PointerMoved(pt));
+                events.push(egui::Event::PointerButton {
+                    pos: pt,
+                    button: egui::PointerButton::Secondary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                });
+                events.push(egui::Event::PointerButton {
+                    pos: pt,
+                    button: egui::PointerButton::Secondary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+                g.window.request_redraw();
+            }
         } else if let Some(pos) = self.touch_nav.poll_long_press(Instant::now())
             && !self.exit_prompt.open
             && self.in_world()

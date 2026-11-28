@@ -877,9 +877,16 @@ impl Modal {
     }
 
     fn show_here<T>(self, ctx: &egui::Context, body: impl FnOnce(&mut egui::Ui) -> T) -> egui::ModalResponse<T> {
+        let mobile_layout = crate::touch::FormFactor::is_touch_device().then(|| crate::touch::ResponsiveLayout::from_ctx(ctx));
+        let mobile_bounds = mobile_layout.map(super::mobile_container::modal_layout);
+        let inner_margin = match mobile_layout {
+            Some(l) if l.form_factor.is_phone() => 10,
+            Some(_) => 12,
+            None => 18,
+        };
         // Theme supplies skin colors and radii; per-modal frames remain local.
         let mut frame = egui::Frame::popup(&ctx.global_style())
-            .inner_margin(18)
+            .inner_margin(inner_margin)
             .corner_radius(ctx.global_style().visuals.window_corner_radius);
         if let Some((p, tint)) = self.1.filter(|(p, _)| p.panel_alpha < 255) {
             // The world sampler cannot include egui cards. The existing modal
@@ -889,31 +896,56 @@ impl Modal {
         }
         let mut glass_slot = None;
         let keys = super::modal_keys::begin(ctx, self.0.area.layer());
-        let mobile_bounds = crate::touch::FormFactor::is_touch_device()
-            .then(|| super::mobile_container::modal_layout(crate::touch::ResponsiveLayout::from_ctx(ctx)));
+        let modal_id = self.0.area.layer().id;
         let modal = if let Some((offset, _, _)) = mobile_bounds {
             let area = self.0.area.clone().anchor(egui::Align2::CENTER_CENTER, offset);
             self.0.area(area)
         } else {
             self.0
         };
-        let response = modal.frame(frame).show(ctx, |ui| {
+        let mut bottom_overflows = false;
+        let mut response = modal.frame(frame).show(ctx, |ui| {
             glass_slot = Some((ui.painter().clone(), ui.painter().add(egui::Shape::Noop)));
             if let Some((_, max_w, max_h)) = mobile_bounds {
                 ui.set_max_width(max_w);
-                egui::ScrollArea::vertical()
+                let scroll = egui::ScrollArea::vertical()
                     .max_height(max_h)
                     .auto_shrink([true, true])
                     .show(ui, |ui| {
                         ui.set_max_width(max_w);
                         body(ui)
-                    })
-                    .inner
+                    });
+                bottom_overflows = scroll.content_size.y > scroll.inner_rect.height() + scroll.state.clamped_offset().y + 2.0;
+                scroll.inner
             } else {
                 body(ui)
             }
         });
         super::modal_keys::end(ctx, keys);
+        if let Some(layout) = mobile_layout
+            && let Some(close_rect) =
+                super::mobile_container::modal_fallback_close_rect(response.response.rect, layout.usable_rect, bottom_overflows)
+        {
+            let close_resp = egui::Area::new(modal_id.with("mobile_fallback_close"))
+                .order(egui::Order::Foreground)
+                .fixed_pos(close_rect.min)
+                .movable(false)
+                .show(ctx, |ui| {
+                    let (rect, resp) = ui.allocate_exact_size(close_rect.size(), Sense::click());
+                    let fill = if resp.is_pointer_button_down_on() || resp.hovered() {
+                        ui.visuals().widgets.hovered.bg_fill
+                    } else {
+                        ui.visuals().widgets.inactive.bg_fill
+                    };
+                    ui.painter().rect_filled(rect, ui.visuals().widgets.inactive.corner_radius, fill);
+                    paint_glyph(ui.painter(), "x", rect.center(), 14.0, ui.visuals().text_color());
+                    resp.on_hover_text(aurora_i18n::tr!("common-close"))
+                })
+                .inner;
+            if close_resp.clicked() {
+                response.backdrop_response = close_resp;
+            }
+        }
         if let Some((painter, slot)) = glass_slot {
             let style = ctx.global_style();
             if self.1.is_none() && style.visuals.window_fill.a() < 255 {
