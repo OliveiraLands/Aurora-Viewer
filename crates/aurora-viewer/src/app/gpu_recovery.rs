@@ -109,6 +109,7 @@ impl App {
             return rx;
         }
         crate::android::crashlytics_log("spawn_open_renderer: spawning background thread");
+        let tx_bg = tx.clone();
         let spawn = std::thread::Builder::new().name("aurora-android-gpu-init".into()).spawn(move || {
             let res = Renderer::new_send(window, size.width, size.height, vsync, &gpu, vr_set_up);
             match &res {
@@ -121,7 +122,7 @@ impl App {
                     crate::android::crashlytics_record_error(&format!("Renderer::new_send failed: {error}"));
                 }
             }
-            let _ = tx.send(res);
+            let _ = tx_bg.send(res);
         });
         if let Err(err) = spawn {
             let _ = tx.send(Err(aurora_render::RenderError::NoAdapter(format!(
