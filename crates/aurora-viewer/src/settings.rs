@@ -2921,7 +2921,7 @@ impl Default for Settings {
             fsr_quality: 1,
             fsr_sharpness: 80,
             render_scale_percent: 100,
-            render_scale_auto: cfg!(target_os = "macos"),
+            render_scale_auto: cfg!(any(target_os = "macos", target_os = "android")),
             specular_aa: true,
             colored_sky_ambient: false,
             volumetric_clouds: false,
@@ -7002,8 +7002,11 @@ mod tests {
     #[test]
     fn a_new_profile_matches_the_display_on_macos_only() {
         let new = Settings::default();
-        assert_eq!(new.render_scale_auto, cfg!(target_os = "macos"));
-        assert_eq!(new.sanitized().render_scale_auto, cfg!(target_os = "macos"));
+        assert_eq!(new.render_scale_auto, cfg!(any(target_os = "macos", target_os = "android")));
+        assert_eq!(
+            new.sanitized().render_scale_auto,
+            cfg!(any(target_os = "macos", target_os = "android"))
+        );
     }
 
     /// A profile of version 35 on the former default (Medium, 100 %, no

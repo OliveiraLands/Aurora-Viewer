@@ -343,8 +343,15 @@ fn run_viewer_inner(configure_event_loop: impl FnOnce(&mut winit::event_loop::Ev
     // the frame's threads one step above normal (frame_priority.rs)
     use aurora_render::frame_priority::{PriorityMode, set_raised};
     set_raised(PriorityMode::from_env() != PriorityMode::Normal);
+    let worker_threads = if cfg!(target_os = "android") {
+        // Cap worker count on mobile big.LITTLE SoCs to avoid thermal throttling
+        // and leave headroom for the Vulkan driver and render thread.
+        threads.clamp(2, 4)
+    } else {
+        threads.saturating_sub(1).max(2)
+    };
     let _ = rayon::ThreadPoolBuilder::new()
-        .num_threads(threads.saturating_sub(1).max(2))
+        .num_threads(worker_threads)
         .thread_name(|i| format!("aurora-worker-{i}"))
         .build_global();
 

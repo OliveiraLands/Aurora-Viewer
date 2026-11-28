@@ -38,6 +38,7 @@ public class AuroraActivity extends NativeActivity {
     private static native void nativeOnGamepadKey(int keyCode, boolean down);
     private static native boolean nativeOnBackPressed();
     private static native void nativeOnWindowInsets(int top, int bottom, int left, int right, int imeBottom);
+    private static native void nativeOnPermissionsResult(int requestCode);
 
     private Dialog loadingDialog;
     private FrameLayout loadingOverlay;
@@ -288,9 +289,11 @@ public class AuroraActivity extends NativeActivity {
         Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         dialog.setCancelable(false);
         if (dialog.getWindow() != null) {
+            // Keep the dialog touchable so touches during native startup are
+            // absorbed by the responsive UI thread rather than queuing into
+            // NativeActivity's AInputQueue (which causes a 5 s ANR on slow GPUs).
             dialog.getWindow().addFlags(
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                             | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -357,6 +360,12 @@ public class AuroraActivity extends NativeActivity {
         }
         loadingDialog = null;
         super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        nativeOnPermissionsResult(requestCode);
     }
 
     @Override

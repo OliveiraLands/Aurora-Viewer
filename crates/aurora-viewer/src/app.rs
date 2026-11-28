@@ -510,6 +510,12 @@ pub struct App {
     mobile_vr: crate::mobile_vr::MobileVr,
     touch_nav: crate::touch::TouchNav,
     ui_long_press: crate::touch::UiLongPress,
+    #[cfg(target_os = "android")]
+    pending_android_gfx: Option<(
+        Arc<Window>,
+        bool,
+        crossbeam_channel::Receiver<Result<Renderer, aurora_render::RenderError>>,
+    )>,
     touch_pad: ui::touch_pad::TouchPadState,
     mobile_hud: ui::mobile_hud::MobileHudState,
     vr_body_follow: crate::camera::vr::BodyFollow,
@@ -2013,6 +2019,8 @@ impl App {
             mobile_vr: Default::default(),
             touch_nav: Default::default(),
             ui_long_press: Default::default(),
+            #[cfg(target_os = "android")]
+            pending_android_gfx: None,
             touch_pad: Default::default(),
             mobile_hud: Default::default(),
             egui_ctx,
@@ -22773,9 +22781,20 @@ impl UiActions {
     }
 }
 
-impl ApplicationHandler for App {
-    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+impl App {
+    fn resume_startup(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(target_os = "android")]
+        {
+            // Android's splash dialog / permission prompt can emit Focused(false)
+            // without a matching Focused(true) once dismissed, which would cap
+            // foreground rendering to background_fps_limit (15 FPS).
+            self.focused = true;
+        }
         if self.gfx.is_some() {
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if self.pending_android_gfx.is_some() {
             return;
         }
         #[cfg(target_os = "android")]
@@ -22853,7 +22872,29 @@ impl ApplicationHandler for App {
             crate::mac_window_menu::install();
         }
         sync_auto_render_scale(&mut self.settings, window.scale_factor());
-        let created = self.open_renderer(&window);
+        #[cfg(target_os = "android")]
+        {
+            let rx = self.spawn_open_renderer(window.clone());
+            self.pending_android_gfx = Some((window, capture, rx));
+            event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                Instant::now() + Duration::from_millis(50),
+            ));
+            return;
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            let created = self.open_renderer(&window);
+            self.finish_renderer_startup(window, created, capture, event_loop);
+        }
+    }
+
+    fn finish_renderer_startup(
+        &mut self,
+        window: Arc<Window>,
+        created: Result<Renderer, aurora_render::RenderError>,
+        capture: bool,
+        event_loop: &ActiveEventLoop,
+    ) {
         let renderer = match created {
             Ok(r) => r,
             Err(e) => {
@@ -22887,7 +22928,15 @@ impl ApplicationHandler for App {
                 let system = System::new_with_specifics(RefreshKind::nothing().with_memory(MemoryRefreshKind::nothing().with_ram()));
                 Some(system.total_memory() / 1024 / 1024).filter(|&mb| mb > 0)
             };
-            let level = crate::graphics_presets::Preset::for_machine(renderer.info.integrated, renderer.info.vram_mb, system_mb);
+            let level = if cfg!(target_os = "android") {
+                // Mobile tile-based GPUs (Adreno/Mali) lose most of their frame
+                // budget to desktop fullscreen passes (GTAO, stochastic OIT,
+                // reflection probes). Start on Low; users can raise quality in
+                // Preferences › Graphics.
+                crate::graphics_presets::Preset::Low
+            } else {
+                crate::graphics_presets::Preset::for_machine(renderer.info.integrated, renderer.info.vram_mb, system_mb)
+            };
             log::info!(
                 "new profile: graphics level {level:?} (integrated {}, video memory {}, system memory {:?} MB)",
                 renderer.info.integrated,
@@ -26172,6 +26221,12 @@ impl ApplicationHandler for App {
             self.demo_media_filter();
         }
     }
+}
+
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        self.resume_startup(event_loop);
+    }
 
     /// The window, its renderer and egui-winit's state go while the event
     /// loop still lives: `run_app` drops the loop, and with it the Wayland
@@ -26211,6 +26266,7 @@ impl ApplicationHandler for App {
         #[cfg(target_os = "android")]
         {
             crate::android::notify_suspended();
+            self.pending_android_gfx = None;
             // Android destroys the NativeActivity surface when suspended;
             // drop the renderer and window so `resumed` recreates them cleanly.
             if let Some(mut gfx) = self.gfx.take() {
@@ -27051,7 +27107,24 @@ impl ApplicationHandler for App {
         }
         #[cfg(target_os = "android")]
         if self.gfx.is_none() {
-            if crate::android::waiting_for_permissions() {
+            if let Some((window, capture, rx)) = self.pending_android_gfx.take() {
+                match rx.try_recv() {
+                    Ok(created) => {
+                        event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
+                        self.finish_renderer_startup(window, created, capture, event_loop);
+                    }
+                    Err(crossbeam_channel::TryRecvError::Empty) => {
+                        self.pending_android_gfx = Some((window, capture, rx));
+                        event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                            Instant::now() + Duration::from_millis(50),
+                        ));
+                    }
+                    Err(crossbeam_channel::TryRecvError::Disconnected) => {
+                        let err = aurora_render::RenderError::NoAdapter("renderer init thread ended unexpectedly".into());
+                        self.finish_renderer_startup(window, Err(err), capture, event_loop);
+                    }
+                }
+            } else if crate::android::waiting_for_permissions() {
                 if crate::android::ensure_permissions_before_start(false) {
                     self.resumed(event_loop);
                 } else {

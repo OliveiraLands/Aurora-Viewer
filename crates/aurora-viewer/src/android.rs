@@ -107,6 +107,10 @@ pub(crate) fn ensure_permissions_before_start(from_resumed: bool) -> bool {
                 log::info!("Android permission request completed without system dialog (ungranted: {missing:?}); starting viewer");
                 *state = GateState::Ready;
                 true
+            } else if requested_at.elapsed() >= Duration::from_secs(15) {
+                log::warn!("Android permission wait timed out (saw_pause={saw_pause}, ungranted: {missing:?}); starting viewer");
+                *state = GateState::Ready;
+                true
             } else {
                 false
             }
@@ -702,6 +706,19 @@ pub(crate) fn take_back_pressed() -> bool {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn Java_org_auroraviewer_aurora_AuroraActivity_nativeOnPermissionsResult(
+    _env: *mut c_void,
+    _class: *mut c_void,
+    request_code: i32,
+) {
+    if request_code == PERMISSION_REQUEST_CODE
+        && let Ok(mut state) = GATE_STATE.lock()
+    {
+        *state = GateState::Ready;
+    }
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn Java_org_auroraviewer_aurora_AuroraActivity_nativeOnBackPressed(_env: *mut c_void, _class: *mut c_void) -> u8 {
     if BACK_CONSUMED.load(Ordering::Relaxed) {
         BACK_PRESSED.store(true, Ordering::Relaxed);
@@ -740,10 +757,12 @@ pub fn android_main(app: AndroidApp) {
     }
     let _ = ANDROID_APP.set(app.clone());
     aurora_i18n::select("default", None);
+    crate::splash::start();
     crate::logging::init();
     install_panic_hook();
     crashlytics_log("android_main: start");
     init_tls_platform_verifier(&app);
+    crate::splash::settings();
     if let Err(error) = crate::run_viewer_with_android(Some(app)) {
         log::error!("Android viewer error: {error:#}");
         crashlytics_record_error(&format!("Android viewer error: {error:#}"));

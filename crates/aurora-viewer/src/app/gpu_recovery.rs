@@ -87,6 +87,50 @@ impl App {
         Ok(renderer)
     }
 
+    /// Initialize the Vulkan/GLES renderer off the Android event-loop thread so
+    /// shader/pipeline compilation on cold launch never triggers a 5-second ANR.
+    #[cfg(target_os = "android")]
+    pub(super) fn spawn_open_renderer(
+        &mut self,
+        window: Arc<Window>,
+    ) -> crossbeam_channel::Receiver<Result<Renderer, aurora_render::RenderError>> {
+        let size = window.inner_size();
+        if std::env::var_os("AURORA_NOVSYNC").is_some() {
+            self.settings.vsync = false;
+        }
+        let vsync = self.settings.vsync;
+        let gpu = std::env::var("AURORA_GPU").unwrap_or_else(|_| self.settings.gpu_adapter.clone());
+        aurora_render::pipeline_cache::configure(crate::settings::cache_dir().join("pipelines"), aurora_version::version());
+        self.vr_set_up = !self.vr_runtime_gone && (crate::cli::get().vr || self.settings.camera.vr_at_start);
+        let vr_set_up = self.vr_set_up;
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        if std::env::var("AURORA_GPU_START_FAIL").is_ok_and(|mode| mode != "lost") {
+            let _ = tx.send(Err(aurora_render::RenderError::NoAdapter("AURORA_GPU_START_FAIL".into())));
+            return rx;
+        }
+        crate::android::crashlytics_log("spawn_open_renderer: spawning background thread");
+        let spawn = std::thread::Builder::new().name("aurora-android-gpu-init".into()).spawn(move || {
+            let res = Renderer::new(window, size.width, size.height, vsync, &gpu, vr_set_up);
+            match &res {
+                Ok(renderer) => {
+                    crate::android::crashlytics_set_key("gpu_name", &renderer.info.name);
+                    crate::android::crashlytics_set_key("gpu_backend", &format!("{:?}", renderer.info.backend));
+                    crate::android::crashlytics_log("spawn_open_renderer: renderer ready");
+                }
+                Err(error) => {
+                    crate::android::crashlytics_record_error(&format!("Renderer::new failed: {error}"));
+                }
+            }
+            let _ = tx.send(res);
+        });
+        if let Err(err) = spawn {
+            let _ = tx.send(Err(aurora_render::RenderError::NoAdapter(format!(
+                "renderer init thread failed: {err}"
+            ))));
+        }
+        rx
+    }
+
     /// What Preferences › Graphics shows of the GPUs, from the renderer's
     /// own list: here, not with the world's frames, so the login screen has
     /// it too (#894: only "Automatic" was offered before login).
