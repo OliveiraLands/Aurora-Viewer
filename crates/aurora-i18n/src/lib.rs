@@ -306,7 +306,13 @@ pub fn resolve_language<'a>(preference: &str, system: &str, available: &'a [&str
 }
 
 pub fn system_language() -> &'static str {
-    SYSTEM.get_or_init(|| sys_locale::get_locale().unwrap_or_else(|| "en".to_owned()))
+    SYSTEM.get_or_init(|| {
+        std::env::var("AURORA_LANGUAGE")
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .or_else(sys_locale::get_locale)
+            .unwrap_or_else(|| "en".to_owned())
+    })
 }
 
 /// The process override is for captures/tests and never changes preferences.

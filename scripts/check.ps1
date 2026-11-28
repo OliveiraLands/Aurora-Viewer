@@ -25,7 +25,11 @@ $steps = @(
     @{ Name = 'Task clean-up (last build, PR)'; Run = { & "$PSScriptRoot\test-task-cleanup.ps1" } },
     @{ Name = 'Formatting (rustfmt)'; Run = { cargo fmt --all -- --check } },
     @{ Name = 'Clippy'; Heavy = $true; Run = { cargo clippy --workspace --all-targets --locked -- @clippyArgs } },
-    @{ Name = 'Tests'; Heavy = $true; Run = { cargo test --workspace --locked } }
+    @{ Name = 'Tests'; Heavy = $true; Run = {
+        $prevLang = $env:AURORA_LANGUAGE
+        if (-not $prevLang) { $env:AURORA_LANGUAGE = 'en' }
+        try { cargo test --workspace --locked } finally { $env:AURORA_LANGUAGE = $prevLang }
+    } }
 )
 $slot = $null
 try {

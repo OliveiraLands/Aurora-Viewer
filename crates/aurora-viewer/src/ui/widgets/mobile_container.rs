@@ -54,7 +54,7 @@ fn begin_frame_if_needed(stack: &mut MobileSheetStack, frame: u64) {
 /// Returns `true` if a mobile phone sheet/drawer is currently open.
 #[allow(dead_code)]
 pub(crate) fn has_active_sheet(ctx: &egui::Context) -> bool {
-    let frame = ctx.cumulative_frame_nr();
+    let frame = ctx.cumulative_frame_nr_for(egui::ViewportId::ROOT);
     ctx.data_mut(|d| {
         let stack = d.get_temp_mut_or_default::<MobileSheetStack>(stack_id());
         begin_frame_if_needed(stack, frame);
@@ -123,7 +123,7 @@ pub(crate) fn modal_layout(layout: ResponsiveLayout) -> (Vec2, f32, f32) {
 }
 
 fn claim_active_slot(ctx: &egui::Context, window_id: Id) -> (bool, bool) {
-    let frame = ctx.cumulative_frame_nr();
+    let frame = ctx.cumulative_frame_nr_for(egui::ViewportId::ROOT);
     ctx.data_mut(|d| {
         let stack = d.get_temp_mut_or_default::<MobileSheetStack>(stack_id());
         begin_frame_if_needed(stack, frame);
@@ -245,7 +245,7 @@ pub(crate) fn show_floater<R>(
                     let (handle_rect, handle_resp) = ui.allocate_exact_size(Vec2::new(inner_w, DRAG_HANDLE_H), Sense::click_and_drag());
                     let pill = Rect::from_center_size(handle_rect.center(), Vec2::new(40.0, 4.0));
                     ui.painter()
-                        .rect_filled(pill, CornerRadius::same(2), p.muted_dim.gamma_multiply(0.75));
+                        .rect_filled(pill, super::TRACK_RADIUS, p.muted_dim.gamma_multiply(0.75));
                     if handle_resp.clicked() {
                         expanded = !expanded;
                     }
@@ -315,7 +315,7 @@ pub(crate) fn show_floater<R>(
                 if is_portrait && matches!(floater.id, "director" | "dev_toolbox" | "build_tools") {
                     egui::Frame::new()
                         .fill(p.violet.gamma_multiply(0.14))
-                        .corner_radius(CornerRadius::same(8))
+                        .corner_radius(ui.visuals().window_corner_radius)
                         .inner_margin(egui::Margin::symmetric(8, 5))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());

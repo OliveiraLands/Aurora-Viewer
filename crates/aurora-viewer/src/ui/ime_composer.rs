@@ -232,7 +232,7 @@ fn composer_icon_btn(ui: &mut egui::Ui, p: &Palette, icon: &str, size: Vec2, pri
     } else {
         p.field
     };
-    ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
+    ui.painter().rect_filled(rect, ui.visuals().widgets.inactive.corner_radius, fill);
     widgets::paint_glyph(ui.painter(), icon, rect.center(), 18.0, if primary { p.on_accent } else { p.ink });
     resp
 }

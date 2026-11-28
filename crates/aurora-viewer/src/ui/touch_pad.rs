@@ -15,7 +15,7 @@ use crate::theme::Palette;
 use crate::touch::{FormFactor, ResponsiveLayout};
 use crate::ui::bars::BarAction;
 use crate::ui::widgets;
-use egui::{CornerRadius, Id, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use egui::{Id, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use winit::event::TouchPhase;
 
 const STICK_OUTER_RADIUS: f32 = 58.0;
@@ -291,7 +291,7 @@ impl TouchPadState {
                 .show(ctx, |ui| {
                     let (rect, resp) = ui.allocate_exact_size(Vec2::new(84.0, 26.0), Sense::click());
                     ui.painter()
-                        .rect_filled(rect, CornerRadius::same(13), p.violet.gamma_multiply(0.85));
+                        .rect_filled(rect, ui.visuals().window_corner_radius, p.violet.gamma_multiply(0.85));
                     ui.painter().text(
                         rect.center(),
                         egui::Align2::CENTER_CENTER,

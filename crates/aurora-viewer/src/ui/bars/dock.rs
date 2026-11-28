@@ -363,7 +363,7 @@ pub fn bottom(
         let mut child = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(inner)
-                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                .layout(egui::Layout::top_down(egui::Align::LEFT)),
         );
         child.spacing_mut().item_spacing.x = GAP;
         // Speak keeps its width for its arrow, within the common height

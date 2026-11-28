@@ -76,8 +76,11 @@ pub(super) fn show(ctx: &egui::Context, p: &Palette, menu: &mut ContextMenu, ent
         .fixed_pos(layout.screen_rect.min)
         .show(ctx, |ui| {
             let (bg_rect, resp) = ui.allocate_exact_size(layout.screen_rect.size(), Sense::click());
-            ui.painter()
-                .rect_filled(bg_rect, CornerRadius::ZERO, Color32::from_black_alpha(120));
+            ui.painter().rect_filled(
+                bg_rect,
+                CornerRadius::ZERO,
+                Color32::from_black_alpha(120), // theme-guard: content — the world dimmed behind the action sheet, no surface
+            );
             if resp.clicked() {
                 *open = false;
             }
@@ -187,7 +190,7 @@ fn sheet_header_btn(ui: &mut egui::Ui, p: &Palette, icon: &str) -> egui::Respons
     } else {
         p.bar.gamma_multiply(0.6)
     };
-    ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
+    ui.painter().rect_filled(rect, ui.visuals().widgets.inactive.corner_radius, fill);
     widgets::paint_glyph(ui.painter(), icon, rect.center(), 18.0, p.ink);
     resp
 }
@@ -196,7 +199,8 @@ fn action_row(ui: &mut egui::Ui, p: &Palette, width: f32, entry: &Entry, enabled
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, ACTION_ROW_H), sense);
     if enabled && (resp.is_pointer_button_down_on() || resp.hovered()) {
-        ui.painter().rect_filled(rect, CornerRadius::same(10), p.raised.gamma_multiply(0.8));
+        ui.painter()
+            .rect_filled(rect, ui.visuals().widgets.inactive.corner_radius, p.raised.gamma_multiply(0.8));
     }
     let ink = if enabled { p.ink } else { p.muted_dim };
     let icon_tint = if enabled { p.violet_light } else { p.muted_dim };

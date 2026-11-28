@@ -4657,7 +4657,7 @@ pub(super) fn paint_scroll_edge_arrows(
         } else {
             egui::Rect::from_min_max(egui::pos2(rect.right() - badge_w, rect.top()), rect.max)
         };
-        painter.rect_filled(badge, 4.0, badge_bg);
+        painter.rect_filled(badge, super::widgets::TRACK_RADIUS, badge_bg);
         let cx = badge.center().x;
         let dx = if is_left { 2.0 } else { -2.0 };
         let tip_x = cx - dx;

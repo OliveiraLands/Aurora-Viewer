@@ -177,7 +177,7 @@ impl MobileHudState {
                 .show(ctx, |ui| {
                     let frame = egui::Frame::new()
                         .fill(Color32::from_rgba_unmultiplied(p.panel.r(), p.panel.g(), p.panel.b(), 155))
-                        .corner_radius(CornerRadius::same(10))
+                        .corner_radius(ui.visuals().window_corner_radius)
                         .inner_margin(egui::Margin::symmetric(8, 6));
                     let resp = frame
                         .show(ui, |ui| {
@@ -217,7 +217,7 @@ impl MobileHudState {
                 egui::Frame::new()
                     .fill(bg)
                     .stroke(Stroke::new(1.0, p.ink.gamma_multiply(0.12)))
-                    .corner_radius(CornerRadius::same(16))
+                    .corner_radius(ui.visuals().window_corner_radius)
                     .inner_margin(egui::Margin::symmetric(8, 5))
                     .show(ui, |ui| {
                         ui.set_max_width(dock_w - 16.0);
@@ -295,13 +295,10 @@ fn region_pill(ui: &mut egui::Ui, p: &Palette, name: &str, max_w: f32, height: f
     } else {
         Color32::from_rgba_unmultiplied(p.bar.r(), p.bar.g(), p.bar.b(), 195)
     };
-    ui.painter().rect_filled(rect, CornerRadius::same(12), fill);
-    ui.painter().rect_stroke(
-        rect,
-        CornerRadius::same(12),
-        Stroke::new(1.0, p.ink.gamma_multiply(0.12)),
-        egui::StrokeKind::Inside,
-    );
+    let radius = ui.visuals().window_corner_radius;
+    ui.painter().rect_filled(rect, radius, fill);
+    ui.painter()
+        .rect_stroke(rect, radius, Stroke::new(1.0, p.ink.gamma_multiply(0.12)), egui::StrokeKind::Inside);
     widgets::paint_glyph(
         ui.painter(),
         "map-pin-filled",
@@ -324,7 +321,7 @@ fn fps_badge(ui: &mut egui::Ui, p: &Palette, fps: f32) {
     let text = format!("{:.0} FPS", fps.max(0.0));
     let (rect, _) = ui.allocate_exact_size(Vec2::new(56.0, TOP_BAR_H), Sense::hover());
     let fill = Color32::from_rgba_unmultiplied(p.bar.r(), p.bar.g(), p.bar.b(), 180);
-    ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
+    ui.painter().rect_filled(rect, ui.visuals().window_corner_radius, fill);
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
@@ -344,7 +341,7 @@ fn dock_button(ui: &mut egui::Ui, p: &Palette, icon: &str, badge: usize) -> egui
         Color32::TRANSPARENT
     };
     if fill != Color32::TRANSPARENT {
-        ui.painter().rect_filled(rect, CornerRadius::same(12), fill);
+        ui.painter().rect_filled(rect, ui.visuals().widgets.inactive.corner_radius, fill);
     }
     widgets::paint_glyph(ui.painter(), icon, rect.center(), 20.0, p.ink);
     if badge > 0 {

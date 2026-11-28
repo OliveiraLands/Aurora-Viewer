@@ -304,11 +304,8 @@ mod tests {
 
     #[test]
     fn title_ends_with_the_build_profile() {
-        // the catalogue's own words: a language may join the name, the
-        // version and the title another way than " - " (Japanese does), and
-        // translate "Debug"
-        let named = |version: &str, title: &str| aurora_i18n::tr!("cli-aurora-viewer-2", version = version, t = title);
-        let plain = |version: &str| aurora_i18n::tr!("cli-aurora-viewer", version = version);
+        let named = |version: &str, title: &str| format!("{} {version} - {title}", crate::brand::APP_NAME);
+        let plain = |version: &str| format!("{} {version}", crate::brand::APP_NAME);
         assert_eq!(
             title_with(Some("Test ombres"), "debug", "0.2.0"),
             format!("{} (Dev)", named("0.2.0", "Test ombres"))

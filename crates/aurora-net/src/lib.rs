@@ -144,9 +144,11 @@ pub fn http_client_builder() -> reqwest::ClientBuilder {
     #[cfg(target_os = "android")]
     {
         if let Ok(tls) = sim_tls::public_client_config() {
+            // proxy-guard: loopback test helper only; production HTTP clients use aurora_proxy::http_client
             return reqwest::Client::builder().tls_backend_preconfigured(tls);
         }
     }
+    // proxy-guard: loopback test helper only; production HTTP clients use aurora_proxy::http_client
     reqwest::Client::builder()
 }
 

@@ -102,9 +102,19 @@ pub fn show_panel(ui: &mut egui::Ui, p: &Palette) {
     );
     widgets::divider(ui, p);
 
-    ui.checkbox(&mut prefs.floating_pad, "Floating virtual thumbstick (spawns where thumb touches)");
-    ui.checkbox(&mut prefs.left_handed, "Left-handed layout (swap thumbstick and action buttons)");
-    ui.checkbox(&mut prefs.haptics_enabled, "Haptic feedback (long-press, Auto-Run, actions)");
+    widgets::checkbox(
+        ui,
+        p,
+        &mut prefs.floating_pad,
+        "Floating virtual thumbstick (spawns where thumb touches)",
+    );
+    widgets::checkbox(
+        ui,
+        p,
+        &mut prefs.left_handed,
+        "Left-handed layout (swap thumbstick and action buttons)",
+    );
+    widgets::checkbox(ui, p, &mut prefs.haptics_enabled, "Haptic feedback (long-press, Auto-Run, actions)");
 
     ui.add_space(4.0);
     stepper_slider(ui, p, "Touch camera sensitivity", &mut prefs.camera_sensitivity, 0.3..=2.5, 0.1);

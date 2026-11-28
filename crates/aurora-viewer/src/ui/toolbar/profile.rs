@@ -25,10 +25,11 @@ const DRAWER_FIELDS: [&str; 9] = [
     "floating",
 ];
 const PROFILE_FIELDS: [&str; 7] = ["name", "look", "closes", "vertical", "hides_button", "close_button", "id"];
-const FIELDS: [&str; 25] = [
+const FIELDS: [&str; 26] = [
     "buttons",
     "locked",
     "vr_button_migrated",
+    "vr_mobile_button_migrated",
     "director_button_migrated",
     "import_bar_filled",
     "import_shortcut_given",

@@ -33,7 +33,7 @@ const PORTAL_SURFACE_SCALE:f32=1.16;
 const BLEND_EARLY_DISCARD:bool=true;
 const BLEND_SPLIT:u32=0u;
 const DEPTH_CONTACT_ALPHA:f32=0.5;
-struct DrawRecord {{flags:vec4<u32>,tex:vec4<u32>,base_color:vec4<f32>,params:vec4<f32>}};
+struct DrawRecord {{flags:vec4<u32>,tex:vec4<u32>,base_color:vec4<f32>,params:vec4<f32>,rez:vec4<u32>}};
 @group(0) @binding(0) var<storage,read> records:array<DrawRecord>;
 struct Frame {{sky_cloud_pd2:vec4<f32>,params:vec4<f32>,camera_pos:vec4<f32>}};
 const frame=Frame(vec4<f32>(1.0),vec4<f32>(0.0),vec4<f32>(0.0,0.0,1.0,1.0));
@@ -50,6 +50,7 @@ fn sample_tex(t:u32,uv:vec2<f32>)->vec4<f32> {{return vec4<f32>(1.0);}}
 fn eval_material(v:VsOut,front:bool)->Material {{return Material(records[v.record].base_color);}}
 fn legacy_may_glare(r:DrawRecord,m:Material,p:vec3<f32>,f:vec2<f32>)->bool {{return false;}}
 fn shade_material(v:VsOut,m:Material)->Material {{return m;}}
+fn rez_alpha_of(rez:vec4<u32>,world_z:f32)->f32 {{return 1.0;}}
 fn rez_alpha(r:DrawRecord,v:VsOut)->f32 {{return 1.0;}}
 fn depth_normal(n:vec3<f32>,front:bool,cur:vec4<f32>,prev:vec4<f32>,c:f32)->vec4<f32> {{return vec4<f32>(1.0);}}
 fn normal_composition(r:DrawRecord)->f32 {{return 0.0;}}
@@ -86,12 +87,12 @@ fn normal_composition(r:DrawRecord)->f32 {{return 0.0;}}
         label: Some("production blended sidedness"),
         source: wgpu::ShaderSource::Wgsl(source.into()),
     });
-    let mut records = Vec::<[u32; 16]>::new();
+    let mut records = Vec::<[u32; 20]>::new();
     // Every colour/depth cut, above and below the plane, for unclipped,
     // post-water and pre-water pipelines. This also covers the #1788 overlap.
     for row in 0..24 {
         for (double, back) in [(false, false), (false, true), (true, false), (true, true)] {
-            let mut rec = [0; 16];
+            let mut rec = [0; 20];
             rec[0] = flags::PBR | flags::ALPHA_BLEND | if double { flags::DOUBLE_SIDED } else { 0 };
             rec[1] = u32::from(back);
             rec[2] = u32::from((row / 4) % 2 != 0);
@@ -244,7 +245,7 @@ const FLAG_IGNORE_OBJECT_PICK:u32={ignore_object}u;
 struct Frame {{ soft:vec4<f32> }};
 var<private> frame:Frame;
 override WORLD_LEFT_PICK:bool=false;
-struct DrawRecord {{flags:vec4<u32>,tex:vec4<u32>,base_color:vec4<f32>,params:vec4<f32>}};
+struct DrawRecord {{flags:vec4<u32>,tex:vec4<u32>,base_color:vec4<f32>,params:vec4<f32>,rez:vec4<u32>}};
 @group(0) @binding(0) var<storage,read> records:array<DrawRecord>;
 struct PickOut {{@builtin(position) clip:vec4<f32>,@location(0) uv:vec2<f32>,
     @location(1) st:vec2<f32>,@location(2) @interpolate(flat) record:u32,@location(3) world_pos:vec3<f32>}};
