@@ -210,6 +210,33 @@ enum RendererBackend {
     Glow(Box<crate::glow_backend::GlowRenderer>),
 }
 
+/// A [`Renderer`] guaranteed to use the `Wgpu` backend (never the thread-affine
+/// OpenGL `Glow` context), so it can be constructed on a background thread
+/// (e.g. Android cold-start shader compilation without triggering an ANR) and
+/// moved to the event-loop thread.
+pub struct SendRenderer(Renderer);
+
+impl SendRenderer {
+    pub fn into_inner(self) -> Renderer {
+        self.0
+    }
+
+    pub fn info(&self) -> &GpuInfo {
+        &self.0.info
+    }
+}
+
+// SAFETY: `SendRenderer` is only constructed by `Renderer::new_send`, which
+// disables the OpenGL (`Glow`) fallback so `backend` is always `Wgpu`.
+// Every field of `WgpuBackend` and `Renderer` outside `Glow` is `Send`.
+unsafe impl Send for SendRenderer {}
+
+#[allow(dead_code)]
+const _: fn() = || {
+    fn assert_send<T: Send>() {}
+    assert_send::<WgpuBackend>();
+};
+
 pub struct Renderer {
     backend: RendererBackend,
     vr: Arc<crate::vr_control::Control>,
@@ -407,8 +434,35 @@ impl Renderer {
     where
         W: wgpu::rwh::HasWindowHandle + wgpu::rwh::HasDisplayHandle + Send + Sync + 'static,
     {
+        Self::new_inner(window, width, height, vsync, gpu, xr, true)
+    }
+
+    /// Like [`Renderer::new`], but disables the thread-affine OpenGL (`Glow`)
+    /// fallback so the resulting [`SendRenderer`] can be created on a
+    /// background thread and transferred to the event-loop thread.
+    pub fn new_send<W>(window: Arc<W>, width: u32, height: u32, vsync: bool, gpu: &str, xr: bool) -> Result<SendRenderer, RenderError>
+    where
+        W: wgpu::rwh::HasWindowHandle + wgpu::rwh::HasDisplayHandle + Send + Sync + 'static,
+    {
+        let renderer = Self::new_inner(window, width, height, vsync, gpu, xr, false)?;
+        debug_assert!(matches!(renderer.backend, RendererBackend::Wgpu(_)));
+        Ok(SendRenderer(renderer))
+    }
+
+    fn new_inner<W>(
+        window: Arc<W>,
+        width: u32,
+        height: u32,
+        vsync: bool,
+        gpu: &str,
+        xr: bool,
+        allow_glow: bool,
+    ) -> Result<Renderer, RenderError>
+    where
+        W: wgpu::rwh::HasWindowHandle + wgpu::rwh::HasDisplayHandle + Send + Sync + 'static,
+    {
         crate::start_progress::enter(crate::start_progress::Phase::GpuDevice);
-        let gl_compiled = crate::glow_backend::is_compiled_in();
+        let gl_compiled = allow_glow && crate::glow_backend::is_compiled_in();
         let wanted_backend = crate::backend_choice::GraphicsBackend::from_env();
         let platform_native = crate::backend_choice::ActiveBackend::platform_native();
         log::info!(

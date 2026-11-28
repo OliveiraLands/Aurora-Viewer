@@ -514,7 +514,7 @@ pub struct App {
     pending_android_gfx: Option<(
         Arc<Window>,
         bool,
-        crossbeam_channel::Receiver<Result<Renderer, aurora_render::RenderError>>,
+        crossbeam_channel::Receiver<Result<aurora_render::SendRenderer, aurora_render::RenderError>>,
     )>,
     touch_pad: ui::touch_pad::TouchPadState,
     mobile_hud: ui::mobile_hud::MobileHudState,
@@ -27111,7 +27111,7 @@ impl ApplicationHandler for App {
                 match rx.try_recv() {
                     Ok(created) => {
                         event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
-                        self.finish_renderer_startup(window, created, capture, event_loop);
+                        self.finish_renderer_startup(window, created.map(aurora_render::SendRenderer::into_inner), capture, event_loop);
                     }
                     Err(crossbeam_channel::TryRecvError::Empty) => {
                         self.pending_android_gfx = Some((window, capture, rx));

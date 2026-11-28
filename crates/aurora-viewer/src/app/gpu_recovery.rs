@@ -93,7 +93,7 @@ impl App {
     pub(super) fn spawn_open_renderer(
         &mut self,
         window: Arc<Window>,
-    ) -> crossbeam_channel::Receiver<Result<Renderer, aurora_render::RenderError>> {
+    ) -> crossbeam_channel::Receiver<Result<aurora_render::SendRenderer, aurora_render::RenderError>> {
         let size = window.inner_size();
         if std::env::var_os("AURORA_NOVSYNC").is_some() {
             self.settings.vsync = false;
@@ -110,15 +110,15 @@ impl App {
         }
         crate::android::crashlytics_log("spawn_open_renderer: spawning background thread");
         let spawn = std::thread::Builder::new().name("aurora-android-gpu-init".into()).spawn(move || {
-            let res = Renderer::new(window, size.width, size.height, vsync, &gpu, vr_set_up);
+            let res = Renderer::new_send(window, size.width, size.height, vsync, &gpu, vr_set_up);
             match &res {
                 Ok(renderer) => {
-                    crate::android::crashlytics_set_key("gpu_name", &renderer.info.name);
-                    crate::android::crashlytics_set_key("gpu_backend", &format!("{:?}", renderer.info.backend));
+                    crate::android::crashlytics_set_key("gpu_name", &renderer.info().name);
+                    crate::android::crashlytics_set_key("gpu_backend", &format!("{:?}", renderer.info().backend));
                     crate::android::crashlytics_log("spawn_open_renderer: renderer ready");
                 }
                 Err(error) => {
-                    crate::android::crashlytics_record_error(&format!("Renderer::new failed: {error}"));
+                    crate::android::crashlytics_record_error(&format!("Renderer::new_send failed: {error}"));
                 }
             }
             let _ = tx.send(res);
