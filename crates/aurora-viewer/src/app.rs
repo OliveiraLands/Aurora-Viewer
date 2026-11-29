@@ -447,6 +447,32 @@ fn login_portrait_is_full(width: u32, height: u32, target_w: u32, target_h: u32)
     width >= target_w && height >= target_h
 }
 
+#[cfg(target_os = "android")]
+struct PendingAndroidGfx {
+    window: Arc<Window>,
+    capture: bool,
+    rx: crossbeam_channel::Receiver<Result<aurora_render::SendRenderer, aurora_render::RenderError>>,
+    handle: Option<std::thread::JoinHandle<()>>,
+}
+
+#[cfg(target_os = "android")]
+impl PendingAndroidGfx {
+    /// Cancel an in-flight background renderer creation and wait for its thread
+    /// to finish and drop any Vulkan surface before Android destroys the
+    /// underlying `ANativeWindow` on `suspended` or `exiting`.
+    fn abort_and_join(self) {
+        let Self { window, rx, handle, .. } = self;
+        // Drop the receiver first so any already-buffered renderer is dropped
+        // now, and an in-flight send drops its renderer on the worker thread.
+        drop(rx);
+        if let Some(handle) = handle {
+            let _ = handle.join();
+        }
+        // Keep the winit Window alive until the worker thread has fully exited.
+        drop(window);
+    }
+}
+
 pub struct App {
     settings: Settings,
     disk_cache: crate::cache::DiskCache,
@@ -511,11 +537,7 @@ pub struct App {
     touch_nav: crate::touch::TouchNav,
     ui_long_press: crate::touch::UiLongPress,
     #[cfg(target_os = "android")]
-    pending_android_gfx: Option<(
-        Arc<Window>,
-        bool,
-        crossbeam_channel::Receiver<Result<aurora_render::SendRenderer, aurora_render::RenderError>>,
-    )>,
+    pending_android_gfx: Option<PendingAndroidGfx>,
     touch_pad: ui::touch_pad::TouchPadState,
     mobile_hud: ui::mobile_hud::MobileHudState,
     vr_body_follow: crate::camera::vr::BodyFollow,
@@ -22874,8 +22896,13 @@ impl App {
         sync_auto_render_scale(&mut self.settings, window.scale_factor());
         #[cfg(target_os = "android")]
         {
-            let rx = self.spawn_open_renderer(window.clone());
-            self.pending_android_gfx = Some((window, capture, rx));
+            let (rx, handle) = self.spawn_open_renderer(window.clone());
+            self.pending_android_gfx = Some(PendingAndroidGfx {
+                window,
+                capture,
+                rx,
+                handle,
+            });
             event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
                 Instant::now() + Duration::from_millis(50),
             ));
@@ -26245,6 +26272,11 @@ impl ApplicationHandler for App {
         if !self.blender_live.close_for_exit(Duration::from_secs(3)) {
             log::warn!("the LiveMesh preview was still closing at exit");
         }
+        #[cfg(target_os = "android")]
+        if let Some(pending) = self.pending_android_gfx.take() {
+            crate::android::crashlytics_log("exiting: joining pending renderer init");
+            pending.abort_and_join();
+        }
         self.gfx = None;
         #[cfg(target_os = "linux")]
         crate::crash::renderer_dropped();
@@ -26266,7 +26298,10 @@ impl ApplicationHandler for App {
         #[cfg(target_os = "android")]
         {
             crate::android::notify_suspended();
-            self.pending_android_gfx = None;
+            if let Some(pending) = self.pending_android_gfx.take() {
+                crate::android::crashlytics_log("suspended: joining pending renderer init");
+                pending.abort_and_join();
+            }
             // Android destroys the NativeActivity surface when suspended;
             // drop the renderer and window so `resumed` recreates them cleanly.
             if let Some(mut gfx) = self.gfx.take() {
@@ -27107,21 +27142,32 @@ impl ApplicationHandler for App {
         }
         #[cfg(target_os = "android")]
         if self.gfx.is_none() {
-            if let Some((window, capture, rx)) = self.pending_android_gfx.take() {
-                match rx.try_recv() {
+            if let Some(pending) = self.pending_android_gfx.take() {
+                match pending.rx.try_recv() {
                     Ok(created) => {
+                        if let Some(handle) = pending.handle {
+                            let _ = handle.join();
+                        }
                         event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
-                        self.finish_renderer_startup(window, created.map(aurora_render::SendRenderer::into_inner), capture, event_loop);
+                        self.finish_renderer_startup(
+                            pending.window,
+                            created.map(aurora_render::SendRenderer::into_inner),
+                            pending.capture,
+                            event_loop,
+                        );
                     }
                     Err(crossbeam_channel::TryRecvError::Empty) => {
-                        self.pending_android_gfx = Some((window, capture, rx));
+                        self.pending_android_gfx = Some(pending);
                         event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
                             Instant::now() + Duration::from_millis(50),
                         ));
                     }
                     Err(crossbeam_channel::TryRecvError::Disconnected) => {
+                        if let Some(handle) = pending.handle {
+                            let _ = handle.join();
+                        }
                         let err = aurora_render::RenderError::NoAdapter("renderer init thread ended unexpectedly".into());
-                        self.finish_renderer_startup(window, Err(err), capture, event_loop);
+                        self.finish_renderer_startup(pending.window, Err(err), pending.capture, event_loop);
                     }
                 }
             } else if crate::android::waiting_for_permissions() {

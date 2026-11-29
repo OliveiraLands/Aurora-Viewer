@@ -93,7 +93,10 @@ impl App {
     pub(super) fn spawn_open_renderer(
         &mut self,
         window: Arc<Window>,
-    ) -> crossbeam_channel::Receiver<Result<aurora_render::SendRenderer, aurora_render::RenderError>> {
+    ) -> (
+        crossbeam_channel::Receiver<Result<aurora_render::SendRenderer, aurora_render::RenderError>>,
+        Option<std::thread::JoinHandle<()>>,
+    ) {
         let size = window.inner_size();
         if std::env::var_os("AURORA_NOVSYNC").is_some() {
             self.settings.vsync = false;
@@ -106,7 +109,7 @@ impl App {
         let (tx, rx) = crossbeam_channel::bounded(1);
         if std::env::var("AURORA_GPU_START_FAIL").is_ok_and(|mode| mode != "lost") {
             let _ = tx.send(Err(aurora_render::RenderError::NoAdapter("AURORA_GPU_START_FAIL".into())));
-            return rx;
+            return (rx, None);
         }
         crate::android::crashlytics_log("spawn_open_renderer: spawning background thread");
         let tx_bg = tx.clone();
@@ -124,12 +127,15 @@ impl App {
             }
             let _ = tx_bg.send(res);
         });
-        if let Err(err) = spawn {
-            let _ = tx.send(Err(aurora_render::RenderError::NoAdapter(format!(
-                "renderer init thread failed: {err}"
-            ))));
+        match spawn {
+            Ok(handle) => (rx, Some(handle)),
+            Err(err) => {
+                let _ = tx.send(Err(aurora_render::RenderError::NoAdapter(format!(
+                    "renderer init thread failed: {err}"
+                ))));
+                (rx, None)
+            }
         }
-        rx
     }
 
     /// What Preferences › Graphics shows of the GPUs, from the renderer's
