@@ -13,7 +13,7 @@ A Vulkan renderer, a clean interface, touch-first mobile UX, and the virtual wor
 
 <sub><strong>Independent fork notice:</strong> OliViewer is a modified, independent fork based on Aurora Viewer. It is <strong>not</strong> an official or endorsed build of Aurora Viewer, and is not provided or supported by Linden Lab, the makers of Second Life.</sub>
 
-[Independent Fork & License Notice](#independent-fork-license--compliance) · [Why OliViewer](#why-oliviewer) · [Creator tools](#creator-tools) · [Performance](#performance) · [Features](#what-works-today) · [Roadmap](#roadmap) · [Using OliViewer](#using-oliviewer) · [Build](#build) · [Contributing](#contributing) · [Code signing policy](https://aurora-viewer.org/code-signing/)
+[Independent Fork & License Notice](#independent-fork-license--compliance) · [Why OliViewer](#why-oliviewer) · [Creator tools](#creator-tools) · [Performance](#performance) · [Features](#what-works-today) · [Roadmap](#roadmap) · [Using OliViewer](#using-oliviewer) · [Build](#build) · [Contributing](#contributing) · [Code signing policy](docs/CODE_SIGNING.md) · [Privacy policy](https://oligrid.net/privacy-oliviewer)
 
 </div>
 
@@ -36,14 +36,14 @@ In full compliance with the **GNU General Public License v3.0 (GPLv3)**, [TRADEM
 
 
 **All the tools you need to experience SecondLife the way it's meant to be experienced, Photo tools, Auto Hover Height, tons of QoL !**  
-<img width="1920" height="1029" alt="Building in Aurora: the Transform panel next to a selected box, with the About Land, Region / Estate, profile and voice windows" src="docs/screenshots/build-land.webp" />  
+<img width="1920" height="1029" alt="Building in OliViewer: the Transform panel next to a selected box, with the About Land, Region / Estate, profile and voice windows" src="docs/screenshots/build-land.webp" />  
 
 
 **Modern UI and Legacy toggles to get the Legacy UI back on the modules you want! (if you prefer).**  
-<img width="1116" height="717" alt="The Aurora page of Preferences, with an Aurora or Legacy choice for each redesigned window" src="docs/screenshots/preferences.webp" />  
+<img width="1116" height="717" alt="The Interface Style page of Preferences, with a Modern or Legacy choice for each redesigned window" src="docs/screenshots/preferences.webp" />  
 
 **New login experience with multi-avatar support.**  
-<img width="1920" height="1032" alt="The Aurora login screen under an aurora, with two avatar accounts side by side and the news" src="docs/screenshots/login.webp" />  
+<img width="1920" height="1032" alt="The OliViewer login screen under an aurora sky, with two avatar accounts side by side and the news" src="docs/screenshots/login.webp" />  
 
 <details>
 <summary><b>More screenshots</b>: conversations, notifications, inventory, places, search and the resource monitor</summary>
@@ -363,7 +363,7 @@ are planned or in progress: they are not in the viewer yet.
   miniature, a blurred background, the subject standing out. What you see in
   the viewfinder is what the photo gets, at full resolution.
 
-<img width="1600" height="900" alt="The photo mode's filter panel: three effects stacked (silver black and white, old lens, glitch), the glitch's sliders, and the Aurora tab with its sections" src="docs/screenshots/photo-looks.webp" />
+<img width="1600" height="900" alt="The photo mode's filter panel: three effects stacked (silver black and white, old lens, glitch), the glitch's sliders, and the built-in effects tab with its sections" src="docs/screenshots/photo-looks.webp" />
 
 ### Creator tools
 
@@ -1506,11 +1506,13 @@ Found a vulnerability? Please report it privately, not in a public issue:
 
 ## Privacy
 
-The Aurora team runs no server: the viewer talks to Linden Lab, and to other
-services only for the features you use. The
-[privacy policy](https://aurora-viewer.org/privacy/) lists what is sent, to
-whom, and what stays on your computer; it is also linked from Preferences ›
-Privacy. Questions about it: [contact@aurora-viewer.org](mailto:contact@aurora-viewer.org).
+OliViewer connects directly to the Second Life or OpenSimulator grid you select,
+and to other services only for the features you use (such as optional WebRTC
+voice chat). Android release builds also include **Firebase Crashlytics**
+(crash logs, diagnostics, and installation IDs) solely to diagnose crashes and
+improve stability. See the
+[OliViewer Privacy Policy](https://oligrid.net/privacy-oliviewer) for full
+details.
 
 ## License
 
