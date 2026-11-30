@@ -88,6 +88,32 @@ pub(crate) fn android_skip() -> u32 {
     0
 }
 
+/// TEMPORARY Android diagnostic (CRASH-ANDROID.md): when the system property
+/// `debug.aurora.split` is set to `1` (`adb shell setprop debug.aurora.split 1`),
+/// cut the scene encoder between passes and poll after each submission so a
+/// Mali device loss names the exact pass. Off by default so normal Android
+/// frames submit in one batch without stalling the GPU pipeline per pass.
+#[cfg(target_os = "android")]
+fn android_frame_split_enabled() -> bool {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static LAST: AtomicBool = AtomicBool::new(false);
+    // PROP_VALUE_MAX
+    let mut buf = [0 as libc::c_char; 92];
+    // SAFETY: the name is a NUL-terminated string and `buf` holds
+    // PROP_VALUE_MAX bytes, the most `__system_property_get` writes (with its
+    // NUL).
+    let len = unsafe { libc::__system_property_get(c"debug.aurora.split".as_ptr(), buf.as_mut_ptr()) };
+    let enabled = len > 0
+        && unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }
+            .to_str()
+            .ok()
+            .is_some_and(|s| matches!(s.trim(), "1" | "true" | "yes"));
+    if LAST.swap(enabled, Ordering::Relaxed) != enabled {
+        log::warn!("android diagnostic: debug.aurora.split = {enabled}");
+    }
+    enabled
+}
+
 /// `AURORA_DEMO_VR_CLOSED`: the frame the VR runtime is taken as closing at.
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn demo_vr_closed() -> Option<u64> {
@@ -11993,15 +12019,18 @@ impl Backend {
                 label: Some("frame scene"),
             }),
         );
-        // TEMPORARY Android diagnostic (CRASH-ANDROID.md): the scene encoder
-        // is cut between its passes, one command buffer per part, so that
-        // `android_frame_split` names the part where the Mali device is lost.
+        // TEMPORARY Android diagnostic (CRASH-ANDROID.md): when
+        // `debug.aurora.split=1` is set, the scene encoder is cut between its
+        // passes, one command buffer per part, so that `android_frame_split`
+        // names the part where the Mali device is lost.
+        #[cfg(target_os = "android")]
+        let android_split = android_frame_split_enabled();
         #[cfg(target_os = "android")]
         let mut scene_parts: Vec<(&'static str, wgpu::CommandBuffer)> = Vec::new();
         macro_rules! scene_cut {
             ($label:expr) => {
                 #[cfg(target_os = "android")]
-                {
+                if android_split {
                     let next = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                         label: Some("frame scene part"),
                     });
@@ -14035,7 +14064,7 @@ impl Backend {
         });
         // (noted for the line of a device loss, device_lost.rs)
         #[cfg(target_os = "android")]
-        let submission = if rg.opaque.1 > 0 || rg.terrain.1 > 0 || rg.blend.1 > 0 {
+        let submission = if android_split && (rg.opaque.1 > 0 || rg.terrain.1 > 0 || rg.blend.1 > 0) {
             let mut last = None;
             let n_uploads = usize::from(upload_cmds.is_some());
             let mut step_submit = |label: &str, cmd: wgpu::CommandBuffer| {
