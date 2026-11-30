@@ -481,6 +481,11 @@ pub enum TexelFormat {
     /// not a multiple of 4 has its last blocks padded). A quarter of RGBA8
     /// in video memory.
     Bc7,
+    /// ETC2 RGB (ETC1-compatible) blocks of 4×4 texels, 8 bytes each, row by
+    /// row. Used for opaque textures on Android mobile GPUs (Mali / Adreno)
+    /// where BC7 is unavailable: an eighth of RGBA8 in memory and texture
+    /// bandwidth.
+    Etc2Rgb,
 }
 
 impl TexelFormat {
@@ -488,6 +493,7 @@ impl TexelFormat {
         match self {
             TexelFormat::Rgba8 => wgpu::TextureFormat::Rgba8Unorm,
             TexelFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnorm,
+            TexelFormat::Etc2Rgb => wgpu::TextureFormat::Etc2Rgb8Unorm,
         }
     }
 
@@ -496,6 +502,7 @@ impl TexelFormat {
         match self {
             TexelFormat::Rgba8 => width * 4,
             TexelFormat::Bc7 => width.div_ceil(4) * 16,
+            TexelFormat::Etc2Rgb => width.div_ceil(4) * 8,
         }
     }
 
@@ -503,7 +510,7 @@ impl TexelFormat {
     pub fn rows(self, height: u32) -> u32 {
         match self {
             TexelFormat::Rgba8 => height,
-            TexelFormat::Bc7 => height.div_ceil(4),
+            TexelFormat::Bc7 | TexelFormat::Etc2Rgb => height.div_ceil(4),
         }
     }
 
@@ -516,15 +523,15 @@ impl TexelFormat {
     pub fn copy_extent(self, width: u32, height: u32) -> (u32, u32) {
         match self {
             TexelFormat::Rgba8 => (width, height),
-            TexelFormat::Bc7 => (width.next_multiple_of(4), height.next_multiple_of(4)),
+            TexelFormat::Bc7 | TexelFormat::Etc2Rgb => (width.next_multiple_of(4), height.next_multiple_of(4)),
         }
     }
 
-    /// Level-0 size this format can hold (BC7: whole blocks).
+    /// Level-0 size this format can hold (4×4 block formats: whole blocks).
     pub fn fits(self, width: u32, height: u32) -> bool {
         match self {
             TexelFormat::Rgba8 => true,
-            TexelFormat::Bc7 => width.is_multiple_of(4) && height.is_multiple_of(4),
+            TexelFormat::Bc7 | TexelFormat::Etc2Rgb => width.is_multiple_of(4) && height.is_multiple_of(4),
         }
     }
 }

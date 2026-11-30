@@ -1117,6 +1117,9 @@ pub struct TextureStreamer {
     /// unharmed (`aurora_render::bc7`): the GPU has BC compression and
     /// AURORA_TEXTURE_BC7 does not turn it off.
     pub bc7: bool,
+    /// ETC2 RGB (ETC1-compatible) compression for opaque textures on Android
+    /// mobile GPUs when BC7 is unavailable.
+    pub etc2: bool,
     /// The BC7 chains are kept on the disk and read back instead of
     /// decoding the JPEG 2000 data again (`texture_cache.rs`).
     pub bc7_cache: bool,
@@ -1563,6 +1566,7 @@ impl TextureStreamer {
             uploads: PendingUploads::default(),
             staging: None,
             bc7: false,
+            etc2: false,
             bc7_cache: false,
             pick_masks: [
                 aurora_prim::te::TRANSPARENT_TEXTURE,
@@ -2831,6 +2835,7 @@ impl TextureStreamer {
             load,
             uploads,
             bc7,
+            etc2,
             bc7_cache,
             ui_wanted,
             cache_writer,
@@ -2846,7 +2851,7 @@ impl TextureStreamer {
             *cache_writer = texture_cache::Writer::start();
             // (without its thread, the cache is only read)
         }
-        let (bc7, bc7_cache) = (*bc7, *bc7_cache);
+        let (bc7, etc2, bc7_cache) = (*bc7, *etc2, *bc7_cache);
         // first disk reads of the new textures, queued in one go
         let mut cache_reads = Vec::new();
         // what waits for a decode slot (rank, texture, level)
@@ -3052,6 +3057,7 @@ impl TextureStreamer {
                 discard,
                 keep_pixels: e.keep_pixels,
                 bc7: bc7 && !e.keep_rgba,
+                etc2: etc2 && !e.keep_rgba,
                 // (not over a file that already holds this level)
                 cache: e
                     .info
@@ -4140,7 +4146,7 @@ fn texture_result_from(
     id: Uuid,
     discard: u8,
     mut mips: Vec<(u32, u32, Vec<u8>)>,
-    compressed: Option<aurora_render::bc7::Chain>,
+    compressed: Option<(TexelFormat, aurora_render::bc7::Chain)>,
     (alpha, alpha_channel): (AlphaKind, bool),
     sculpt: Option<Arc<SculptMap>>,
     pool: Option<&StagingPool>,
@@ -4158,13 +4164,14 @@ fn texture_result_from(
             alpha_channel,
         };
         let file = match &compressed {
-            Some(chain) => texture_cache::encode(&meta, pick_mask.as_ref().map(PickMask::parts), chain),
+            Some((TexelFormat::Bc7, chain)) => texture_cache::encode(&meta, pick_mask.as_ref().map(PickMask::parts), chain),
             // BC7 was tried and harms it: remembered, unless the level is
             // too small to tell for the larger ones
             None => mips
                 .first()
                 .filter(|(w, h, _)| cache.tried && TexelFormat::Bc7.fits(*w, *h) && (*w).max(*h) >= KEEP_RGBA_FROM)
                 .map(|_| texture_cache::encode_keep_rgba(&meta)),
+            Some(_) => None,
         };
         if let Some(file) = file {
             cache.writer.write(cache.path.to_path_buf(), file);
@@ -4172,7 +4179,7 @@ fn texture_result_from(
     }
     let staged = pool.and_then(|pool| {
         let (format, chain) = match &compressed {
-            Some(blocks) => (TexelFormat::Bc7, blocks),
+            Some((fmt, blocks)) => (*fmt, blocks),
             None => (TexelFormat::Rgba8, &mips),
         };
         let levels: Vec<(u32, u32, &[u8])> = chain.iter().map(|(w, h, d)| (*w, *h, d.as_slice())).collect();
@@ -4217,6 +4224,8 @@ struct DecodeJob {
     keep_pixels: bool,
     /// Compress to BC7 when the texture comes out of it unharmed.
     bc7: bool,
+    /// Compress opaque textures to ETC2 RGB on Android mobile GPUs when BC7 is unavailable.
+    etc2: bool,
     /// File of the transcoded cache to write, with the header of the image
     /// and the thread that writes it.
     cache: Option<(PathBuf, J2kInfo, texture_cache::Writer)>,
@@ -4289,6 +4298,7 @@ fn decode_job(job: DecodeJob, data: &[u8], pool: Option<&StagingPool>, meter: &D
         discard,
         keep_pixels,
         bc7,
+        etc2,
         cache,
     } = job;
     let timer = crate::deep_profile::timer();
@@ -4317,7 +4327,13 @@ fn decode_job(job: DecodeJob, data: &[u8], pool: Option<&StagingPool>, meter: &D
             let mips = mips_for(img.width, img.height, rgba, 16, alpha);
             let mips_done = start.elapsed();
             let tried = bc7 && pool.is_some();
-            let compressed = tried.then(|| aurora_render::bc7::encode_chain(&mips, keep_alpha)).flatten();
+            let compressed = if tried {
+                aurora_render::bc7::encode_chain(&mips, keep_alpha).map(|c| (TexelFormat::Bc7, c))
+            } else if etc2 && pool.is_some() {
+                aurora_render::bc7::encode_etc2_chain(&mips, keep_alpha).map(|c| (TexelFormat::Etc2Rgb, c))
+            } else {
+                None
+            };
             let bc7_done = start.elapsed();
             let cache = cache.as_ref().map(|(path, info, writer)| CacheWrite {
                 path,
@@ -4326,7 +4342,11 @@ fn decode_job(job: DecodeJob, data: &[u8], pool: Option<&StagingPool>, meter: &D
                 tried,
             });
             let result = texture_result_from(id, img.discard, mips, compressed, (alpha, alpha_channel), sculpt, pool, cache);
-            let as_blocks = matches!(&result, JobResult::Texture { staged: Some(s), .. } if s.format == TexelFormat::Bc7);
+            let as_blocks = matches!(
+                &result,
+                JobResult::Texture { staged: Some(s), .. }
+                    if matches!(s.format, TexelFormat::Bc7 | TexelFormat::Etc2Rgb)
+            );
             let stages = [rgba_done, mips_done - before_mips, bc7_done - mips_done, start.elapsed() - bc7_done];
             meter.add(img.discard, pixels as u64, decode, stages, as_blocks);
             crate::deep_profile::texture_decoded(timer, tried.then_some(stages[2]));
@@ -4868,6 +4888,7 @@ mod tests {
                 discard: 0,
                 keep_pixels: true,
                 bc7: false,
+                etc2: false,
                 cache: None,
             },
             &data,

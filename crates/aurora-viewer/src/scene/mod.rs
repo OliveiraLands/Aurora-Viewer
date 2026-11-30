@@ -2648,14 +2648,17 @@ impl Scene {
         // (AURORA_TEXTURE_BC7=0: every texture stays RGBA8, to compare)
         let wanted = std::env::var("AURORA_TEXTURE_BC7").map_or(true, |v| v != "0");
         self.textures.bc7 = wanted && renderer.textures.bc7();
+        self.textures.etc2 = cfg!(target_os = "android") && wanted && !self.textures.bc7 && renderer.textures.etc2();
         // (AURORA_TEXTURE_BC7_CACHE=0: BC7 without its disk cache, every
         // texture decoded from its JPEG 2000 data as before)
         let cached = std::env::var("AURORA_TEXTURE_BC7_CACHE").map_or(true, |v| v != "0");
         self.textures.bc7_cache = self.textures.bc7 && cached;
         log::info!(
-            "textures: BC7 compression {} (GPU support: {})",
+            "textures: BC7 compression {} (GPU support: {}), ETC2 RGB {} (GPU support: {})",
             if self.textures.bc7 { "on" } else { "off" },
-            renderer.textures.bc7()
+            renderer.textures.bc7(),
+            if self.textures.etc2 { "on" } else { "off" },
+            renderer.textures.etc2()
         );
         self.meshes.staging = Some(pool.clone());
         self.staging = Some(pool);

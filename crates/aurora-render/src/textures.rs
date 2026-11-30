@@ -628,6 +628,7 @@ struct PageStore {
     max_dim: u32,
     /// The device has BC texture compression: BC7 chains are accepted.
     bc7: bool,
+    etc2: bool,
     /// Location of each slot, uploaded by range in `TextureTable::maintain`.
     loc: Vec<u32>,
     loc_dirty: Option<(usize, usize)>,
@@ -697,6 +698,7 @@ impl PageStore {
             max_layers,
             max_dim,
             bc7: false,
+            etc2: false,
             loc: vec![WHITE_LOC; capacity as usize],
             loc_dirty: None,
             stamps: AtomicU64::new(0),
@@ -1093,7 +1095,7 @@ impl PageStore {
             return false;
         }
         self.refused_for_memory = false;
-        if staged.format == TexelFormat::Bc7 && !self.bc7 {
+        if (staged.format == TexelFormat::Bc7 && !self.bc7) || (staged.format == TexelFormat::Etc2Rgb && !self.etc2) {
             return false;
         }
         let Some(key) = chain_key(staged.format, staged.levels.iter().map(|l| (l.width, l.height, true)), self.max_dim) else {
@@ -1557,6 +1559,7 @@ impl TextureTable {
         });
         let mut store = PageStore::new_with_integrated(capacity, page_capacity, max_layers, limits.max_texture_dimension_2d, integrated);
         store.bc7 = device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
+        store.etc2 = device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_ETC2);
         for (slot, rgba) in [
             (WHITE, [255u8, 255, 255, 255]),
             (FLAT_NORMAL, [128, 128, 255, 255]),
@@ -1750,6 +1753,10 @@ impl TextureTable {
     /// chains (a quarter of the video memory of RGBA8).
     pub fn bc7(&self) -> bool {
         self.store.bc7
+    }
+
+    pub fn etc2(&self) -> bool {
+        self.store.etc2
     }
 
     /// CPU time the caller spent creating pages since the start (ms;

@@ -1732,7 +1732,7 @@ fn apply_test_overrides(settings: &mut Settings) {
     }
     if let Some(v) = std::env::var("AURORA_RENDER_SCALE").ok().and_then(|v| v.parse::<u32>().ok()) {
         settings.render_scale_auto = false;
-        settings.render_scale_percent = v.clamp(50, 100);
+        settings.render_scale_percent = v.clamp(crate::settings::MIN_RENDER_SCALE_PERCENT, 100);
     }
     if let Some(v) = std::env::var("AURORA_TEXTURE_BUDGET_MB").ok().and_then(|v| v.parse::<u32>().ok()) {
         settings.texture_budget_auto = false;
@@ -1818,6 +1818,28 @@ fn sync_auto_render_scale(settings: &mut crate::settings::Settings, scale_factor
     }
     settings.render_scale_percent = percent;
     true
+}
+
+/// Tune a newly created or pre-migration Android profile for tile-based mobile
+/// GPUs (Mali / Adreno): disables native-resolution UI glass blur, 5-pass glow,
+/// Hi-Z occlusion prepasses, and specular AA; trims draw distance, texture cap,
+/// particle count, and local light count; enables auto render scaling; and
+/// disables false background FPS throttling. Never called on desktop.
+#[cfg(target_os = "android")]
+fn apply_android_mobile_perf(settings: &mut crate::settings::Settings, scale_factor: f64) {
+    settings.draw_distance = 64.0;
+    settings.max_texture_resolution = 512;
+    settings.local_light_count = 8;
+    settings.max_particles = 512;
+    settings.glow = false;
+    settings.occlusion_culling = false;
+    settings.disable_glass = true;
+    settings.specular_aa = false;
+    settings.background_fps_cap = false;
+    settings.render_scale_auto = true;
+    settings.mobile_perf_v1 = true;
+    sync_auto_render_scale(settings, scale_factor);
+    aurora_render::set_ui_blur(false);
 }
 
 /// Shows `conversation` with its field taking the keyboard, ready to type
@@ -22971,6 +22993,10 @@ impl App {
                 system_mb
             );
             level.apply(&mut self.settings);
+            #[cfg(target_os = "android")]
+            {
+                apply_android_mobile_perf(&mut self.settings, window.scale_factor());
+            }
             if cfg!(target_os = "macos") && level == crate::graphics_presets::Preset::Medium {
                 // a Mac starts where the Legacy Viewer's Mac table puts
                 // Apple GPUs (GPU class 3, MidHigh)
@@ -22979,6 +23005,16 @@ impl App {
             }
             apply_test_overrides(&mut self.settings);
             self.settings.save();
+        } else {
+            #[cfg(target_os = "android")]
+            if !self.settings.mobile_perf_v1 {
+                // One-time upgrade for existing Android profiles created before
+                // the mobile performance defaults landed.
+                crate::graphics_presets::Preset::Low.apply(&mut self.settings);
+                apply_android_mobile_perf(&mut self.settings, window.scale_factor());
+                log::info!("android profile: applied one-time mobile performance defaults");
+                self.settings.save();
+            }
         }
         renderer.apply_settings(self.photo_render_settings());
         if self.egui_replay {
@@ -27265,9 +27301,12 @@ fn frame_cap(
     if let Some(limit) = fps_limit {
         cap = cap.min(limit as f32);
     }
+    #[cfg(not(target_os = "android"))]
     if !focused && s.background_fps_cap && !timed {
         cap = cap.min(s.background_fps_limit as f32);
     }
+    #[cfg(target_os = "android")]
+    let _ = (focused, timed);
     if !in_world {
         cap = cap.min(monitor_hz);
     }

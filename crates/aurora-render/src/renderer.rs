@@ -2127,6 +2127,10 @@ pub(crate) struct Backend {
     surface_srgb: bool,
     egui: EguiSlot,
     ui_blur: Option<crate::ui_blur::Blur>,
+    /// On Android, tracks whether `water_mask` / `water_interface` are already
+    /// cleared so idle frames with no water or exclusion skip the extra pass.
+    #[cfg(target_os = "android")]
+    water_mask_clean: bool,
     /// What a full video memory refused of the frame's targets, and when to
     /// try again (gpu_alloc.rs).
     oom: crate::gpu_alloc::Refusals,
@@ -4819,6 +4823,8 @@ impl Backend {
             surface_srgb,
             egui,
             ui_blur: None,
+            #[cfg(target_os = "android")]
+            water_mask_clean: false,
             oom,
             seed: None,
             remake: false,
@@ -7521,6 +7527,10 @@ impl Backend {
         let made = self.live_bytes().saturating_sub(before);
         self.target_bytes = Some((made, u64::from(size.0) * u64::from(size.1)));
         self.targets = targets;
+        #[cfg(target_os = "android")]
+        {
+            self.water_mask_clean = false;
+        }
         self.smaa_targets = smaa;
         self.exposure
             .bind(&self.device, &self.targets.color, &self.targets.depth_ss, &self.glow.views[1]);
@@ -11331,11 +11341,30 @@ impl Backend {
             [pre_opaque, pre_opaque_2s, &self.pipelines.pre_mask, &self.pipelines.pre_mask_2s]
         };
         // ---- depth prepass (single sample); with occlusion, phase 1 draws
-        // what was visible last frame
+        // what was visible last frame.
+        // On Android tile-based GPUs (Mali/Adreno), when no pass consumes
+        // prepass depth or normals before `scene a`, skip the separate depth
+        // prepass so `scene a` clears and writes `depth_ss` in a single pass
+        // (avoids duplicate vertex shading and full-screen Depth32Float DRAM
+        // store+load traffic). Desktop behavior is unchanged.
+        #[cfg(target_os = "android")]
+        let skip_depth_prepass = !occl
+            && normals.is_none()
+            && self.targets.ao_depth.is_none()
+            && !self.targets.gtao_shown
+            && self.targets.ao.is_none()
+            && !self.contact_now
+            && !self.rt_now
+            && !self.soft_now
+            && !self.clouds_now
+            && self.clouds.as_ref().is_none_or(|c| c.ready())
+            && self.targets.depth_msaa.is_none();
+        #[cfg(not(target_os = "android"))]
+        let skip_depth_prepass = false;
         if occl {
             self.occlusion.encode_prepare(&self.device, &mut encoder, &self.indirect);
         }
-        {
+        if !skip_depth_prepass {
             let ts = if take_first() { ts_begin(&self.timer) } else { None };
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("depth prepass"),
@@ -12041,7 +12070,19 @@ impl Backend {
         mark(&mut encoder, MARK_SCENE_BEGIN);
         // Keep water and exclusion depths separate from opaque objects. The
         // same mask removes surface shading and above-water haze through a face.
-        {
+        #[cfg(target_os = "android")]
+        let run_water_mask = {
+            let empty = rg.water.1 == 0 && rg.water_exclusion.1 == 0 && f.camera_pos.z > f.water_height + 1.0;
+            if empty && self.water_mask_clean {
+                false
+            } else {
+                self.water_mask_clean = empty;
+                true
+            }
+        };
+        #[cfg(not(target_os = "android"))]
+        let run_water_mask = true;
+        if run_water_mask {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("water exclusion mask"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -12230,10 +12271,17 @@ impl Backend {
             }
             // start from a prepass depth (early-z, no overdraw): the
             // single-sample one, or with MSAA the multisampled one above
+            // (or clear directly when Android single-pass forward skipped the prepass)
             let (depth, load) = match &self.targets.depth_msaa {
                 Some(d) if msaa_pre => (d, wgpu::LoadOp::Load),
                 Some(d) => (d, wgpu::LoadOp::Clear(0.0)),
+                None if skip_depth_prepass => (&self.targets.depth_ss, wgpu::LoadOp::Clear(0.0)),
                 None => (&self.targets.depth_ss, wgpu::LoadOp::Load),
+            };
+            let scene_a_ts = if skip_depth_prepass && take_first() {
+                ts_begin(&self.timer)
+            } else {
+                None
             };
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene a"),
@@ -12246,7 +12294,7 @@ impl Backend {
                     }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: None,
+                timestamp_writes: scene_a_ts,
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -12479,26 +12527,43 @@ impl Backend {
         }
         scene_cut!("cutout_rain_blend_under");
         // ---- scene copy (refraction / SSR source)
-        let size = wgpu::Extent3d {
-            width: world_size.0,
-            height: world_size.1,
-            depth_or_array_layers: 1,
-        };
-        encoder.copy_texture_to_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.targets.color_tex,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.targets.scene_copy_tex,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            size,
-        );
+        // On Android, skip the full-res Rgba16Float copy when no pass reads
+        // `scene_tex` (no water in view, SSR/RT/SSIL/rain/portals off, camera
+        // above water). Desktop behavior is unchanged.
+        #[cfg(target_os = "android")]
+        let need_scene_copy = rg.water.1 > 0
+            || self.settings.ssr
+            || self.rt_now
+            || indirect_now
+            || rain_wet
+            || rain_drops > 0
+            || draw_lists.portal_clipping
+            || f.camera_pos.z <= f.water_height + 0.5
+            || self.water_effects.particles > 0;
+        #[cfg(not(target_os = "android"))]
+        let need_scene_copy = true;
+        if need_scene_copy {
+            let size = wgpu::Extent3d {
+                width: world_size.0,
+                height: world_size.1,
+                depth_or_array_layers: 1,
+            };
+            encoder.copy_texture_to_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.targets.color_tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.targets.scene_copy_tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                size,
+            );
+        }
         // the traced reflections, in SSR's place: they read the copy where
         // the view sees what they hit
         let rt_reflect = self.settings.ssr && self.rt_now && self.pipelines.ssr_rt.is_some();

@@ -19,7 +19,7 @@
 //! there into holes or specks. Without alpha, every block decodes at alpha
 //! 255 ([`seal_opaque`]) for the same reason.
 
-use intel_tex_2::{RgbaSurface, bc7};
+use intel_tex_2::{RgbaSurface, bc7, etc1};
 
 /// A texel channel off by more than this (of 255) puts its block off. With
 /// alpha, color errors count as much as the texel shows (weighted by the
@@ -319,6 +319,82 @@ fn encode_level(settings: &bc7::EncodeSettings, w: u32, h: u32, rgba: &[u8]) -> 
         stride: pw * 4,
     };
     bc7::compress_blocks(settings, &surface)
+}
+
+/// Encode an opaque RGBA8 mip chain into ETC2 RGB (ETC1-compatible, 8 bytes
+/// per 4×4 block) for Android mobile GPUs (Mali / Adreno) where BC7 is
+/// unavailable. Returns `None` for alpha textures or if level 0 is not a
+/// multiple of 4×4.
+pub fn encode_etc2_chain(mips: &[(u32, u32, Vec<u8>)], alpha: bool) -> Option<Chain> {
+    if alpha {
+        return None;
+    }
+    let &(w0, h0, _) = mips.first()?;
+    if w0 == 0 || h0 == 0 || !w0.is_multiple_of(4) || !h0.is_multiple_of(4) {
+        return None;
+    }
+    let settings = etc1::slow_settings();
+    let mut out = Vec::with_capacity(mips.len());
+    for (w, h, rgba) in mips {
+        let need = (*w as usize).checked_mul(*h as usize)?.checked_mul(4)?;
+        if *w == 0 || *h == 0 || rgba.len() < need {
+            return None;
+        }
+        out.push((*w, *h, encode_etc2_level(&settings, *w, *h, rgba)));
+    }
+    Some(out)
+}
+
+fn encode_etc2_level(settings: &etc1::EncodeSettings, w: u32, h: u32, rgba: &[u8]) -> Vec<u8> {
+    let (pw, ph) = (w.next_multiple_of(4), h.next_multiple_of(4));
+    if (pw, ph) == (w, h) {
+        let surface = RgbaSurface {
+            data: &rgba[..w as usize * h as usize * 4],
+            width: w,
+            height: h,
+            stride: w * 4,
+        };
+        return etc1::compress_blocks(settings, &surface);
+    }
+    let mut padded = vec![0u8; pw as usize * ph as usize * 4];
+    for y in 0..ph as usize {
+        let sy = y.min(h as usize - 1);
+        for x in 0..pw as usize {
+            let sx = x.min(w as usize - 1);
+            let (s, d) = ((sy * w as usize + sx) * 4, (y * pw as usize + x) * 4);
+            padded[d..d + 4].copy_from_slice(&rgba[s..s + 4]);
+        }
+    }
+    let surface = RgbaSurface {
+        data: &padded,
+        width: pw,
+        height: ph,
+        stride: pw * 4,
+    };
+    etc1::compress_blocks(settings, &surface)
+}
+
+#[cfg(test)]
+mod etc2_tests {
+    use super::*;
+    use crate::upload::TexelFormat;
+
+    #[test]
+    fn etc2_chain_encodes_opaque_and_small_mips_and_skips_alpha() {
+        let mips = vec![
+            (8, 8, vec![200u8; 8 * 8 * 4]),
+            (4, 4, vec![200u8; 4 * 4 * 4]),
+            (2, 2, vec![200u8; 2 * 2 * 4]),
+            (1, 1, vec![200u8; 4]),
+        ];
+        let chain = encode_etc2_chain(&mips, false).expect("etc2 chain");
+        assert_eq!(chain.len(), mips.len());
+        for (w, h, blocks) in &chain {
+            assert_eq!(blocks.len() as u64, TexelFormat::Etc2Rgb.level_bytes(*w, *h));
+        }
+        assert!(encode_etc2_chain(&mips, true).is_none());
+        assert!(encode_etc2_chain(&[(6, 8, vec![0u8; 6 * 8 * 4])], false).is_none());
+    }
 }
 
 /// Decode a bounded cache level for CPU consumers such as appearance hints.

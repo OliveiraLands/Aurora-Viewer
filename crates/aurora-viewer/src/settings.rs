@@ -1784,6 +1784,10 @@ pub struct Settings {
     /// Legacy Viewer draws at the full resolution. With FSR, its mode sets
     /// the world's size instead.
     pub render_scale_auto: bool,
+    /// One-time migration flag indicating Android mobile performance defaults
+    /// have been applied to this profile (ignored on desktop).
+    #[serde(default)]
+    pub mobile_perf_v1: bool,
     /// Geometric specular anti-aliasing (common.wgsl `specular_aa_roughness`):
     /// highlights widened where the shading normal turns faster than a
     /// pixel, so they stop shimmering as the camera moves. An Aurora
@@ -2107,16 +2111,21 @@ pub(crate) fn max_texture_resolution_choice(v: u32) -> u32 {
 
 const SETTINGS_VERSION: u32 = 47;
 
+#[cfg(target_os = "android")]
+pub const MIN_RENDER_SCALE_PERCENT: u32 = 35;
+#[cfg(not(target_os = "android"))]
+pub const MIN_RENDER_SCALE_PERCENT: u32 = 50;
+
 /// The world render percentage that draws at the display's logical
 /// resolution, as the Legacy Viewer does on a Mac with RenderHiDPI 0: 50 on
 /// a 2× display, 67 on 1.5× and 100 on 1×. Rounded, then kept in the
-/// setting's range (a 3× display stays at 50); an unreadable scale leaves
-/// the world native.
+/// setting's range (a 3× display stays at 50 on desktop, or 35 on Android);
+/// an unreadable scale leaves the world native.
 pub fn auto_render_scale(scale_factor: f64) -> u32 {
     if !scale_factor.is_finite() || scale_factor <= 0.0 {
         return 100;
     }
-    (100.0 / scale_factor).round().clamp(50.0, 100.0) as u32
+    (100.0 / scale_factor).round().clamp(MIN_RENDER_SCALE_PERCENT as f64, 100.0) as u32
 }
 
 /// `settings.json` from a newer build: the document, what this build loaded
@@ -2573,12 +2582,12 @@ impl Default for Settings {
             night_sky_milky_way: crate::world::night_sky::DEFAULT_MILKY_WAY,
             exposure: 1.0,
             sharpen: 0.4,
-            glow: true,
+            glow: !cfg!(target_os = "android"),
             bloom: false,
             bloom_strength: BLOOM_STRENGTH,
             planet_curvature: false,
             planet_radius_km: PLANET_RADIUS_KM,
-            occlusion_culling: true,
+            occlusion_culling: !cfg!(target_os = "android"),
             lod_factor: 2.0,
             tree_lod_factor: 0.5,
             texture_budget_auto: true,
@@ -2837,7 +2846,7 @@ impl Default for Settings {
             color_blindness: crate::colorblind::Deficiency::Off,
             color_blindness_strength: 1.0,
             high_contrast: false,
-            disable_glass: false,
+            disable_glass: cfg!(target_os = "android"),
             interface_colors: Default::default(),
             classic_controls: false,
             compact_controls: false,
@@ -2922,7 +2931,8 @@ impl Default for Settings {
             fsr_sharpness: 80,
             render_scale_percent: 100,
             render_scale_auto: cfg!(any(target_os = "macos", target_os = "android")),
-            specular_aa: true,
+            mobile_perf_v1: false,
+            specular_aa: !cfg!(target_os = "android"),
             colored_sky_ambient: false,
             volumetric_clouds: false,
             tonemapper: 1,
@@ -2932,7 +2942,7 @@ impl Default for Settings {
             fps_limit: 60,
             graphics_saved: Default::default(),
             graphics_saved_active: None,
-            background_fps_cap: true,
+            background_fps_cap: !cfg!(target_os = "android"),
             background_fps_limit: 15,
             background_gpu_pause: true,
             gpu_recovery: true,
@@ -3951,7 +3961,7 @@ impl Settings {
         }
         self.fsr_quality = self.fsr_quality.min(4);
         self.fsr_sharpness = self.fsr_sharpness.min(100);
-        self.render_scale_percent = self.render_scale_percent.clamp(50, 100);
+        self.render_scale_percent = self.render_scale_percent.clamp(MIN_RENDER_SCALE_PERCENT, 100);
         self.reflection_probes = self.reflection_probes.min(3);
         self.probe_count = self.probe_count.clamp(8, 256);
         self.probe_range = if self.probe_range.is_finite() {
@@ -4275,7 +4285,7 @@ impl Settings {
             vr_gamma: self.camera.vr.gamma,
             vr_vibrancy: self.camera.vr.vibrancy,
             vr_resolution: self.camera.vr.resolution,
-            render_scale_percent: self.render_scale_percent.clamp(50, 100),
+            render_scale_percent: self.render_scale_percent.clamp(MIN_RENDER_SCALE_PERCENT, 100),
             water_effects,
             aa: match self.antialiasing {
                 0 => AntiAliasing::None,

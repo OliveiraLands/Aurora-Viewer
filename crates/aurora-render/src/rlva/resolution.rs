@@ -23,12 +23,17 @@ pub(crate) fn pixel(pixel: (u32, u32), window: (u32, u32), scene: (u32, u32)) ->
     )
 }
 
+#[cfg(target_os = "android")]
+const MIN_RENDER_SCALE_PERCENT: u32 = 35;
+#[cfg(not(target_os = "android"))]
+const MIN_RENDER_SCALE_PERCENT: u32 = 50;
+
 pub(crate) fn render_size(window: (u32, u32), divisor: u32, percent: u32) -> (u32, u32) {
     let (w, h) = size(window, divisor);
     if divisor > 1 {
         return (w, h);
     }
-    let percent = u64::from(percent.clamp(50, 100));
+    let percent = u64::from(percent.clamp(MIN_RENDER_SCALE_PERCENT, 100));
     (
         ((u64::from(w) * percent / 100) as u32).max(1),
         ((u64::from(h) * percent / 100) as u32).max(1),

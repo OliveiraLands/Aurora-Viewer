@@ -2778,6 +2778,12 @@ fn open_device(
     if afeat.contains(wgpu::Features::TEXTURE_COMPRESSION_BC) {
         features |= wgpu::Features::TEXTURE_COMPRESSION_BC;
     }
+    // ETC2 RGB texture pages on Android mobile GPUs (Mali / Adreno) where BC7
+    // is unsupported: cuts opaque texture VRAM and memory bandwidth by 8×.
+    #[cfg(target_os = "android")]
+    if afeat.contains(wgpu::Features::TEXTURE_COMPRESSION_ETC2) {
+        features |= wgpu::Features::TEXTURE_COMPRESSION_ETC2;
+    }
     // depth-based stochastic transparency (oit_stochastic.rs): the triangle
     // in the seed of a fragment's mask
     if afeat.contains(wgpu::Features::PRIMITIVE_INDEX) {
