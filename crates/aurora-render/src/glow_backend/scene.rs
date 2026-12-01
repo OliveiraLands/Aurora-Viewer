@@ -207,6 +207,8 @@ uniform vec3 u_camera_pos;
 uniform int u_is_water;
 uniform vec3 u_water_color;
 uniform vec2 u_water_fresnel;
+uniform float u_time;
+uniform vec4 u_water_waves;
 
 out vec4 f_color;
 
@@ -242,18 +244,40 @@ vec3 tonemap_neutral(vec3 color_in) {
 void main() {
     vec3 n = length(v_world_normal) > 1e-5 ? normalize(v_world_normal) : vec3(0.0, 0.0, 1.0);
     if (u_is_water != 0) {
+        vec2 wp = v_world_pos.xy;
+        vec2 w1 = (length(u_water_waves.xy) > 1e-3) ? u_water_waves.xy : vec2(1.05, -0.42);
+        vec2 w2 = (length(u_water_waves.zw) > 1e-3) ? u_water_waves.zw : vec2(1.11, -1.16);
+        float p1 = dot(wp, w1 * 0.45) + u_time * 1.15;
+        float p2 = dot(wp, w2 * 0.85) - u_time * 1.65;
+        float p3 = dot(wp, vec2(-w1.y, w1.x) * 1.35) + u_time * 2.1;
+        float p4 = dot(wp, vec2(w2.y, -w2.x) * 2.2) - u_time * 2.7;
+        vec2 grad =
+            w1 * (cos(p1) * 0.045) +
+            w2 * (cos(p2) * 0.032) +
+            vec2(-w1.y, w1.x) * (cos(p3) * 0.022) +
+            vec2(w2.y, -w2.x) * (cos(p4) * 0.014);
+        vec3 wn = normalize(vec3(-grad.x, -grad.y, 1.0));
+
         vec3 view_dir = normalize(u_camera_pos - v_world_pos);
-        float ndotv = max(abs(dot(n, view_dir)), 0.0);
-        float fresnel = clamp(u_water_fresnel.x * pow(1.0 - ndotv, 3.0) + u_water_fresnel.y, 0.3, 0.88);
+        float ndotv = max(abs(dot(wn, view_dir)), 0.0);
+        float schlick = pow(1.0 - ndotv, 4.0);
+        float fresnel_boost = clamp(u_water_fresnel.x * 0.25, 0.0, 0.25);
+        float refl = clamp(0.06 + (0.78 + fresnel_boost) * schlick, 0.06, 0.90);
+        float alpha = clamp(mix(0.18, 0.78, pow(1.0 - ndotv, 2.2)), 0.16, 0.82);
+
         vec3 water_lin = srgb_to_linear(max(u_water_color, vec3(0.0)));
+        vec3 sky_refl = mix(u_sky_ambient * 1.35, u_fog_color, 0.35 + 0.45 * schlick);
         vec3 half_vec = normalize(normalize(u_sun_dir) + view_dir);
-        float spec = pow(max(dot(n, half_vec), 0.0), 96.0);
-        vec3 wlit = mix(water_lin, u_sky_ambient * 1.4, fresnel * 0.65) + u_sun_color * spec * 0.6;
+        float spec = pow(max(dot(wn, half_vec), 0.0), 128.0);
+        float sparkle = pow(max(dot(wn, half_vec), 0.0), 24.0) * 0.14;
+        vec3 wlit = mix(water_lin, sky_refl, refl) + u_sun_color * (spec * 0.9 + sparkle);
+
         float dist = length(v_world_pos - u_camera_pos);
         float fog = 1.0 - exp(-max(u_fog_density, 0.0) * dist);
         vec3 wcol = mix(wlit, u_fog_color, clamp(fog, 0.0, 0.85));
         wcol = tonemap_neutral(max(wcol * u_exposure, vec3(0.0)));
-        f_color = vec4(linear_to_srgb(wcol), fresnel);
+        float final_alpha = clamp(alpha + spec * 0.35, 0.16, 0.92);
+        f_color = vec4(linear_to_srgb(wcol), final_alpha);
         return;
     }
 
@@ -331,6 +355,8 @@ pub struct GlowScene {
     u_is_water: glow::UniformLocation,
     u_water_color: glow::UniformLocation,
     u_water_fresnel: glow::UniformLocation,
+    u_time: glow::UniformLocation,
+    u_water_waves: glow::UniformLocation,
     u_tex: glow::UniformLocation,
 }
 
@@ -422,6 +448,8 @@ impl GlowScene {
                 u_is_water: loc("u_is_water")?,
                 u_water_color: loc("u_water_color")?,
                 u_water_fresnel: loc("u_water_fresnel")?,
+                u_time: loc("u_time")?,
+                u_water_waves: loc("u_water_waves")?,
                 u_tex: loc("u_tex")?,
                 gl,
                 sky_program,
@@ -524,6 +552,14 @@ impl GlowScene {
             gl.uniform_1_i32(Some(&self.u_is_water), 0);
             gl.uniform_3_f32_slice(Some(&self.u_water_color), &params.water.fog_color.to_array());
             gl.uniform_2_f32(Some(&self.u_water_fresnel), params.water.fresnel_scale, params.water.fresnel_offset);
+            gl.uniform_1_f32(Some(&self.u_time), params.time);
+            gl.uniform_4_f32(
+                Some(&self.u_water_waves),
+                params.water.wave1.x,
+                params.water.wave1.y,
+                params.water.wave2.x,
+                params.water.wave2.y,
+            );
 
             gl.enable(glow::DEPTH_TEST);
             // Aurora's projection is Reverse-Z (near = 1.0, far = 0.0).
