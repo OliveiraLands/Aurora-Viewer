@@ -94,6 +94,9 @@ impl TouchPadState {
     pub fn handle_touch(&mut self, phase: TouchPhase, id: u64, pos: [f32; 2], usable: Rect) -> bool {
         let prefs = crate::ui::mobile_prefs::current();
         self.mode = prefs.pad_mode();
+        if !prefs.auto_run_enabled {
+            self.auto_run = false;
+        }
         let p = Pos2::new(pos[0], pos[1]);
         match phase {
             TouchPhase::Started => {
@@ -113,7 +116,7 @@ impl TouchPadState {
                         TouchPadMode::Floating => clamp_origin(p, usable, prefs.left_handed),
                         TouchPadMode::Fixed => fixed_origin(usable, prefs.left_handed),
                     };
-                    self.update_knob(p);
+                    self.update_knob(p, prefs.auto_run_enabled);
                     return true;
                 }
                 false
@@ -123,7 +126,7 @@ impl TouchPadState {
                     return true;
                 }
                 if self.finger_id == Some(id) {
-                    self.update_knob(p);
+                    self.update_knob(p, prefs.auto_run_enabled);
                     return true;
                 }
                 false
@@ -149,11 +152,13 @@ impl TouchPadState {
         }
     }
 
-    fn update_knob(&mut self, p: Pos2) {
+    fn update_knob(&mut self, p: Pos2, auto_run_enabled: bool) {
         let delta = p - self.origin;
         let dist = delta.length();
-        // Dragging strongly upward locks Auto-Run; pulling back cancels it.
-        if -delta.y > STICK_OUTER_RADIUS * AUTO_RUN_PULL_RATIO && delta.x.abs() < STICK_OUTER_RADIUS * 0.65 {
+        if !auto_run_enabled {
+            self.auto_run = false;
+        } else if -delta.y > STICK_OUTER_RADIUS * AUTO_RUN_PULL_RATIO && delta.x.abs() < STICK_OUTER_RADIUS * 0.65 {
+            // Dragging strongly upward locks Auto-Run; pulling back cancels it.
             if !self.auto_run {
                 crate::touch::trigger_haptic(crate::touch::HapticKind::Confirm);
             }
@@ -236,6 +241,9 @@ impl TouchPadState {
         self.last_sitting = sitting;
 
         let prefs = crate::ui::mobile_prefs::current();
+        if !prefs.auto_run_enabled {
+            self.auto_run = false;
+        }
         let opacity_scale = prefs.pad_opacity.clamp(0.3, 1.0);
         let usable = layout.usable_rect;
         // Reserve room above the compact bottom dock when HUD is expanded.

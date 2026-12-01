@@ -8,7 +8,9 @@ use crate::arena::{GeometryArena, RecordStore};
 use crate::textures::{CompatTexture, TextureTable, WHITE};
 use crate::types::{SKELETON_ANCHOR, SkinBind, flags};
 use crate::{DrawCmd, DrawLists, FrameParams, SkinVertex, Vertex};
-use glam::{Mat4, Vec3, Vec4};
+#[cfg(not(target_os = "android"))]
+use glam::Vec4;
+use glam::{Mat4, Vec3};
 use glow::HasContext;
 use std::sync::Arc;
 
@@ -34,8 +36,32 @@ uniform vec3 u_sky_horizon;
 uniform vec3 u_ground_color;
 uniform vec3 u_sun_dir;
 uniform vec3 u_sun_color;
+uniform float u_exposure;
 
 out vec4 f_color;
+
+vec3 tonemap_neutral(vec3 color_in) {
+    float start = 0.76;
+    float desat = 0.15;
+    float x = min(color_in.r, min(color_in.g, color_in.b));
+    float offset = (x < 0.08) ? (x - 6.25 * x * x) : 0.04;
+    vec3 color = color_in - vec3(offset);
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak < start) {
+        return max(color, vec3(0.0));
+    }
+    float d = 1.0 - start;
+    float new_peak = 1.0 - d * d / (peak + d - start);
+    color *= (new_peak / peak);
+    float g = 1.0 - 1.0 / (desat * (peak - new_peak) + 1.0);
+    return clamp(mix(color, vec3(new_peak), g), vec3(0.0), vec3(1.0));
+}
+
+vec3 linear_to_srgb(vec3 c) {
+    vec3 lo = c * 12.92;
+    vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - vec3(0.055);
+    return mix(hi, lo, vec3(lessThanEqual(c, vec3(0.0031308))));
+}
 
 void main() {
     vec4 world_far = u_inv_vp * vec4(v_ndc, 1.0, 1.0);
@@ -50,9 +76,8 @@ void main() {
     float sun_dot = max(dot(dir, normalize(u_sun_dir)), 0.0);
     sky += u_sun_color * pow(sun_dot, 256.0) * 1.5;
 
-    sky = sky / (sky + vec3(1.0));
-    sky = pow(max(sky, vec3(0.0)), vec3(1.0 / 2.2));
-    f_color = vec4(sky, 1.0);
+    sky = tonemap_neutral(max(sky * u_exposure, vec3(0.0)));
+    f_color = vec4(linear_to_srgb(sky), 1.0);
 }
 "#;
 
@@ -169,6 +194,9 @@ uniform sampler2D u_tex;
 uniform vec4 u_base_color;
 uniform vec4 u_emissive;
 uniform float u_alpha_cutoff;
+uniform int u_is_pbr;
+uniform int u_fullbright;
+uniform float u_exposure;
 uniform vec3 u_sun_dir;
 uniform vec3 u_sun_color;
 uniform vec3 u_sky_ambient;
@@ -182,44 +210,76 @@ uniform vec2 u_water_fresnel;
 
 out vec4 f_color;
 
+vec3 srgb_to_linear(vec3 c) {
+    vec3 lo = c / 12.92;
+    vec3 hi = pow(max((c + vec3(0.055)) / 1.055, vec3(0.0)), vec3(2.4));
+    return mix(hi, lo, vec3(lessThanEqual(c, vec3(0.04045))));
+}
+
+vec3 linear_to_srgb(vec3 c) {
+    vec3 lo = c * 12.92;
+    vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - vec3(0.055);
+    return mix(hi, lo, vec3(lessThanEqual(c, vec3(0.0031308))));
+}
+
+vec3 tonemap_neutral(vec3 color_in) {
+    float start = 0.76;
+    float desat = 0.15;
+    float x = min(color_in.r, min(color_in.g, color_in.b));
+    float offset = (x < 0.08) ? (x - 6.25 * x * x) : 0.04;
+    vec3 color = color_in - vec3(offset);
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak < start) {
+        return max(color, vec3(0.0));
+    }
+    float d = 1.0 - start;
+    float new_peak = 1.0 - d * d / (peak + d - start);
+    color *= (new_peak / peak);
+    float g = 1.0 - 1.0 / (desat * (peak - new_peak) + 1.0);
+    return clamp(mix(color, vec3(new_peak), g), vec3(0.0), vec3(1.0));
+}
+
 void main() {
     vec3 n = length(v_world_normal) > 1e-5 ? normalize(v_world_normal) : vec3(0.0, 0.0, 1.0);
     if (u_is_water != 0) {
         vec3 view_dir = normalize(u_camera_pos - v_world_pos);
         float ndotv = max(abs(dot(n, view_dir)), 0.0);
         float fresnel = clamp(u_water_fresnel.x * pow(1.0 - ndotv, 3.0) + u_water_fresnel.y, 0.3, 0.88);
-        vec3 water_lin = pow(max(u_water_color, vec3(0.0)), vec3(2.2));
+        vec3 water_lin = srgb_to_linear(max(u_water_color, vec3(0.0)));
         vec3 half_vec = normalize(normalize(u_sun_dir) + view_dir);
         float spec = pow(max(dot(n, half_vec), 0.0), 96.0);
         vec3 wlit = mix(water_lin, u_sky_ambient * 1.4, fresnel * 0.65) + u_sun_color * spec * 0.6;
         float dist = length(v_world_pos - u_camera_pos);
         float fog = 1.0 - exp(-max(u_fog_density, 0.0) * dist);
-        vec3 wcol = mix(wlit, u_fog_color, clamp(fog, 0.0, 0.95));
-        wcol = wcol / (wcol + vec3(1.0));
-        wcol = pow(max(wcol, vec3(0.0)), vec3(1.0 / 2.2));
-        f_color = vec4(wcol, fresnel);
+        vec3 wcol = mix(wlit, u_fog_color, clamp(fog, 0.0, 0.85));
+        wcol = tonemap_neutral(max(wcol * u_exposure, vec3(0.0)));
+        f_color = vec4(linear_to_srgb(wcol), fresnel);
         return;
     }
 
     vec4 texel = texture(u_tex, v_uv);
-    vec4 albedo = texel * u_base_color;
+    vec3 base_lin = (u_is_pbr != 0) ? u_base_color.rgb : srgb_to_linear(max(u_base_color.rgb, vec3(0.0)));
+    vec4 albedo = vec4(texel.rgb * base_lin, texel.a * u_base_color.a);
     if (u_alpha_cutoff > 0.0 && albedo.a < u_alpha_cutoff) {
         discard;
     }
 
-    float ndotl = max(dot(n, normalize(u_sun_dir)), 0.0);
-    float hemi = clamp(n.z * 0.5 + 0.5, 0.0, 1.0);
-    vec3 ambient = mix(u_ground_ambient, u_sky_ambient, hemi);
-    vec3 lit = albedo.rgb * (ambient + u_sun_color * ndotl) + u_emissive.rgb;
+    vec3 lit;
+    if (u_fullbright != 0) {
+        lit = albedo.rgb + u_emissive.rgb;
+    } else {
+        float ndotl = max(dot(n, normalize(u_sun_dir)), 0.0);
+        float hemi = clamp(n.z * 0.5 + 0.5, 0.0, 1.0);
+        vec3 ambient = mix(u_ground_ambient, u_sky_ambient, hemi);
+        lit = albedo.rgb * (ambient + u_sun_color * ndotl) + u_emissive.rgb;
+    }
 
     float dist = length(v_world_pos - u_camera_pos);
-    float fog = 1.0 - exp(-max(u_fog_density, 0.0) * dist);
-    vec3 color = mix(lit, u_fog_color, clamp(fog, 0.0, 0.95));
+    float fog = (u_fullbright != 0) ? 0.0 : (1.0 - exp(-max(u_fog_density, 0.0) * dist));
+    vec3 color = mix(lit, u_fog_color, clamp(fog, 0.0, 0.85));
 
-    // Simple Reinhardt tone-map + sRGB gamma for compatibility tier.
-    color = color / (color + vec3(1.0));
-    color = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2));
-    f_color = vec4(color, albedo.a);
+    color = tonemap_neutral(max(color * u_exposure, vec3(0.0)));
+    f_color = vec4(linear_to_srgb(color), albedo.a);
 }
 "#;
 
@@ -234,6 +294,7 @@ pub struct GlowScene {
     sky_u_ground: glow::UniformLocation,
     sky_u_sun_dir: glow::UniformLocation,
     sky_u_sun_color: glow::UniformLocation,
+    sky_u_exposure: glow::UniformLocation,
     program: glow::Program,
     vao: glow::VertexArray,
     vbo: glow::Buffer,
@@ -258,6 +319,8 @@ pub struct GlowScene {
     u_base_color: glow::UniformLocation,
     u_emissive: glow::UniformLocation,
     u_alpha_cutoff: glow::UniformLocation,
+    u_fullbright: glow::UniformLocation,
+    u_exposure: glow::UniformLocation,
     u_sun_dir: glow::UniformLocation,
     u_sun_color: glow::UniformLocation,
     u_sky_ambient: glow::UniformLocation,
@@ -333,6 +396,7 @@ impl GlowScene {
                 sky_u_ground: sky_loc("u_ground_color")?,
                 sky_u_sun_dir: sky_loc("u_sun_dir")?,
                 sky_u_sun_color: sky_loc("u_sun_color")?,
+                sky_u_exposure: sky_loc("u_exposure")?,
                 u_vp: loc("u_vp")?,
                 u_model: loc("u_model")?,
                 u_uv_st: loc("u_uv_st")?,
@@ -346,6 +410,8 @@ impl GlowScene {
                 u_base_color: loc("u_base_color")?,
                 u_emissive: loc("u_emissive")?,
                 u_alpha_cutoff: loc("u_alpha_cutoff")?,
+                u_fullbright: loc("u_fullbright")?,
+                u_exposure: loc("u_exposure")?,
                 u_sun_dir: loc("u_sun_dir")?,
                 u_sun_color: loc("u_sun_color")?,
                 u_sky_ambient: loc("u_sky_ambient")?,
@@ -430,8 +496,10 @@ impl GlowScene {
             gl.uniform_3_f32_slice(Some(&self.sky_u_zenith), &params.sky_zenith.to_array());
             gl.uniform_3_f32_slice(Some(&self.sky_u_horizon), &params.sky_horizon.to_array());
             gl.uniform_3_f32_slice(Some(&self.sky_u_ground), &params.ground_color.to_array());
+            let exposure = params.exposure.max(0.1);
             gl.uniform_3_f32_slice(Some(&self.sky_u_sun_dir), &params.sun_dir.to_array());
             gl.uniform_3_f32_slice(Some(&self.sky_u_sun_color), &(params.sun_color * params.sun_visible).to_array());
+            gl.uniform_1_f32(Some(&self.sky_u_exposure), exposure);
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
 
             gl.use_program(Some(self.program));
@@ -445,6 +513,7 @@ impl GlowScene {
             gl.uniform_1_i32(Some(&self.u_tex), 0);
 
             gl.uniform_matrix_4_f32_slice(Some(&self.u_vp), false, &vp.to_cols_array());
+            gl.uniform_1_f32(Some(&self.u_exposure), exposure);
             gl.uniform_3_f32_slice(Some(&self.u_sun_dir), &params.sun_dir.to_array());
             gl.uniform_3_f32_slice(Some(&self.u_sun_color), &(params.sun_color * params.sun_visible).to_array());
             gl.uniform_3_f32_slice(Some(&self.u_sky_ambient), &(params.sky_zenith * 0.45).to_array());
@@ -501,6 +570,7 @@ impl GlowScene {
                 gl.clear_depth_f32(0.0);
                 gl.clear(glow::DEPTH_BUFFER_BIT);
                 gl.uniform_matrix_4_f32_slice(Some(&self.u_vp), false, &hud_view.matrix().to_cols_array());
+                gl.uniform_1_f32(Some(&self.u_exposure), 1.0);
                 gl.uniform_1_f32(Some(&self.u_fog_density), 0.0);
                 gl.uniform_3_f32_slice(Some(&self.u_sun_color), &[0.3, 0.3, 0.3]);
                 gl.uniform_3_f32_slice(Some(&self.u_sky_ambient), &[0.85, 0.85, 0.85]);
@@ -526,35 +596,44 @@ impl GlowScene {
 
     /// Reads the world-space position under pixel `(x, y)` from the GL depth buffer.
     pub fn pick_at(&self, width: u32, height: u32, x: u32, y: u32, inv_vp: Mat4) -> Option<Vec3> {
-        if x >= width || y >= height {
+        // OpenGL ES 3.0 does not permit `glReadPixels` with `GL_DEPTH_COMPONENT`.
+        #[cfg(target_os = "android")]
+        {
+            let _ = (width, height, x, y, inv_vp);
             return None;
         }
-        let mut depth = [1.0f32; 1];
-        let gl_y = (height - 1 - y) as i32;
-        // SAFETY: `self.gl` is current and `depth` holds 1 f32.
-        unsafe {
-            self.gl.read_pixels(
-                x as i32,
-                gl_y,
-                1,
-                1,
-                glow::DEPTH_COMPONENT,
-                glow::FLOAT,
-                glow::PixelPackData::Slice(Some(bytemuck::cast_slice_mut(&mut depth))),
-            );
+        #[cfg(not(target_os = "android"))]
+        {
+            if x >= width || y >= height {
+                return None;
+            }
+            let mut depth = [1.0f32; 1];
+            let gl_y = (height - 1 - y) as i32;
+            // SAFETY: `self.gl` is current and `depth` holds 1 f32.
+            unsafe {
+                self.gl.read_pixels(
+                    x as i32,
+                    gl_y,
+                    1,
+                    1,
+                    glow::DEPTH_COMPONENT,
+                    glow::FLOAT,
+                    glow::PixelPackData::Slice(Some(bytemuck::cast_slice_mut(&mut depth))),
+                );
+            }
+            let d = depth[0];
+            // Reverse-Z: far plane is 0.0.
+            if d <= 0.0001 {
+                return None;
+            }
+            let ndc_x = (x as f32 + 0.5) / width as f32 * 2.0 - 1.0;
+            let ndc_y = 1.0 - (y as f32 + 0.5) / height as f32 * 2.0;
+            let world = inv_vp * Vec4::new(ndc_x, ndc_y, d, 1.0);
+            if world.w.abs() < 1e-6 {
+                return None;
+            }
+            Some(world.truncate() / world.w)
         }
-        let d = depth[0];
-        // Reverse-Z: far plane is 0.0.
-        if d <= 0.0001 {
-            return None;
-        }
-        let ndc_x = (x as f32 + 0.5) / width as f32 * 2.0 - 1.0;
-        let ndc_y = 1.0 - (y as f32 + 0.5) / height as f32 * 2.0;
-        let world = inv_vp * Vec4::new(ndc_x, ndc_y, d, 1.0);
-        if world.w.abs() < 1e-6 {
-            return None;
-        }
-        Some(world.truncate() / world.w)
     }
 
     unsafe fn draw_list(&self, cmds: &[DrawCmd], records: &RecordStore, palettes: &[[[f32; 4]; 4]], default_cutoff: f32) -> u32 {
@@ -595,9 +674,18 @@ impl GlowScene {
                 gl.uniform_1_i32(Some(&self.u_skinned), if skinned { 1 } else { 0 });
                 gl.uniform_1_i32(Some(&self.u_palette_base), rec.flags[1] as i32);
                 gl.uniform_1_i32(Some(&self.u_skin_base), rec.flags[2] as i32);
+                let alpha_cutoff = if (rec.flags[0] & flags::ALPHA_MASK) != 0 {
+                    rec.params[3].max(default_cutoff).max(0.01)
+                } else {
+                    default_cutoff
+                };
                 gl.uniform_4_f32_slice(Some(&self.u_base_color), &rec.base_color);
                 gl.uniform_4_f32_slice(Some(&self.u_emissive), &rec.emissive);
-                gl.uniform_1_f32(Some(&self.u_alpha_cutoff), default_cutoff);
+                gl.uniform_1_f32(Some(&self.u_alpha_cutoff), alpha_cutoff);
+                gl.uniform_1_i32(
+                    Some(&self.u_fullbright),
+                    if (rec.flags[0] & flags::FULLBRIGHT) != 0 { 1 } else { 0 },
+                );
                 gl.draw_elements_base_vertex(
                     glow::TRIANGLES,
                     cmd.index_count as i32,
@@ -814,6 +902,14 @@ unsafe fn compile_program(gl: &glow::Context, vs_src: &str, fs_src: &str) -> Res
 }
 
 unsafe fn compile_shader(gl: &glow::Context, kind: u32, src: &str) -> Result<glow::Shader, String> {
+    #[cfg(target_os = "android")]
+    let es_src = src.replacen(
+        "#version 330 core",
+        "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;",
+        1,
+    );
+    #[cfg(target_os = "android")]
+    let src = es_src.as_str();
     // SAFETY: caller ensures `gl` is current.
     unsafe {
         let shader = gl.create_shader(kind).map_err(|e| format!("gl create_shader: {e}"))?;

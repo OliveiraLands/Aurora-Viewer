@@ -2,6 +2,8 @@
 //! desktop `Settings` (`mobile_settings.json`) to keep upstream merges
 //! conflict-free and desktop behavior 100% untouched.
 
+use crate::graphics_presets::Preset;
+use crate::settings::Settings;
 use crate::theme::Palette;
 use crate::ui::touch_pad::TouchPadMode;
 use crate::ui::widgets;
@@ -24,6 +26,8 @@ pub struct MobilePrefs {
     pub left_handed: bool,
     /// Short haptic feedback on long-press, Auto-Run lock, and actions.
     pub haptics_enabled: bool,
+    /// Allow dragging the virtual thumbstick strongly upward to lock Auto-Run.
+    pub auto_run_enabled: bool,
 }
 
 impl Default for MobilePrefs {
@@ -34,6 +38,7 @@ impl Default for MobilePrefs {
             camera_sensitivity: 1.0,
             left_handed: false,
             haptics_enabled: true,
+            auto_run_enabled: true,
         }
     }
 }
@@ -87,52 +92,126 @@ pub fn set(prefs: MobilePrefs) {
     save_to_disk(prefs);
 }
 
+/// Apply the aggressive mobile Vulkan Max-FPS graphics preset:
+/// lowest geometry/effect overhead (`Preset::Potato`), 50% render scale
+/// (4x fewer shaded pixels on high-DPI mobile screens), no glow pass, and
+/// VSync off to avoid 60->30 FPS half-rate drops.
+pub fn apply_mobile_max_fps(s: &mut Settings) {
+    Preset::Potato.apply(s);
+    s.render_scale_auto = false;
+    s.render_scale_percent = 50;
+    s.glow = false;
+    s.vsync = false;
+}
+
+/// Apply the balanced mobile graphics preset (`Preset::Low` with automatic
+/// display-matched render scale, no glow pass, and VSync enabled).
+pub fn apply_mobile_balanced(s: &mut Settings) {
+    Preset::Low.apply(s);
+    s.render_scale_auto = true;
+    s.glow = false;
+    s.vsync = true;
+}
+
 /// Render the dedicated "Touch / Mobile Controls" settings panel inside
 /// Preferences on touch devices.
-pub fn show_panel(ui: &mut egui::Ui, p: &Palette) {
+pub fn show_panel(ui: &mut egui::Ui, p: &Palette, settings: &mut Settings, settings_changed: &mut bool) {
     let mut prefs = current();
     let before = prefs;
 
-    ui.spacing_mut().item_spacing.y = 10.0;
-    ui.label(RichText::new("Mobile & Touch Controls").size(16.0).strong().color(p.ink));
-    ui.label(
-        RichText::new("Ergonomic controls for phones and tablets. Desktop settings remain unchanged.")
-            .size(12.5)
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 10.0;
+        ui.label(RichText::new("Mobile & Touch Controls").size(16.0).strong().color(p.ink));
+        ui.label(
+            RichText::new("Ergonomic controls for phones and tablets. Desktop settings remain unchanged.")
+                .size(12.5)
+                .color(p.muted),
+        );
+        widgets::divider(ui, p);
+
+        widgets::checkbox(
+            ui,
+            p,
+            &mut prefs.floating_pad,
+            "Floating virtual thumbstick (spawns where thumb touches)",
+        );
+        widgets::checkbox(
+            ui,
+            p,
+            &mut prefs.auto_run_enabled,
+            "Auto-Run gesture (drag thumbstick up to lock running)",
+        );
+        widgets::checkbox(
+            ui,
+            p,
+            &mut prefs.left_handed,
+            "Left-handed layout (swap thumbstick and action buttons)",
+        );
+        widgets::checkbox(ui, p, &mut prefs.haptics_enabled, "Haptic feedback (long-press, Auto-Run, actions)");
+
+        ui.add_space(4.0);
+        stepper_slider(ui, p, "Touch camera sensitivity", &mut prefs.camera_sensitivity, 0.3..=2.5, 0.1);
+        stepper_slider(ui, p, "Virtual pad opacity", &mut prefs.pad_opacity, 0.3..=1.0, 0.05);
+
+        ui.add_space(6.0);
+        widgets::divider(ui, p);
+        ui.label(RichText::new("Mobile Vulkan Performance Preset").size(15.0).strong().color(p.ink));
+        ui.label(
+            RichText::new("Quickly tune Vulkan graphics for maximum frame rate on mobile GPUs without changing desktop defaults.")
+                .size(12.5)
+                .color(p.muted),
+        );
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
+            let is_max_fps = !settings.render_scale_auto
+                && settings.render_scale_percent <= 50
+                && !settings.glow
+                && !settings.vsync
+                && settings.draw_distance <= 64.0;
+            let max_kind = if is_max_fps {
+                widgets::ActionKind::Primary
+            } else {
+                widgets::ActionKind::Flat
+            };
+            if widgets::action_button(ui, p, "bolt", "Max FPS (Vulkan)", max_kind, Vec2::new(0.0, 38.0)).clicked() {
+                apply_mobile_max_fps(settings);
+                *settings_changed = true;
+            }
+            if widgets::action_button(ui, p, "gauge", "Balanced (Low)", widgets::ActionKind::Flat, Vec2::new(0.0, 38.0)).clicked() {
+                apply_mobile_balanced(settings);
+                *settings_changed = true;
+            }
+        });
+        let scale_text = if settings.render_scale_auto {
+            format!("Auto ({}%)", settings.render_scale_percent)
+        } else {
+            format!("{}%", settings.render_scale_percent)
+        };
+        ui.label(
+            RichText::new(format!(
+                "Scale: {scale_text}  •  Draw: {}m  •  Glow: {}  •  VSync: {}",
+                settings.draw_distance.round() as u32,
+                if settings.glow { "On" } else { "Off" },
+                if settings.vsync { "On" } else { "Off" },
+            ))
+            .size(12.0)
             .color(p.muted),
-    );
-    widgets::divider(ui, p);
+        );
 
-    widgets::checkbox(
-        ui,
-        p,
-        &mut prefs.floating_pad,
-        "Floating virtual thumbstick (spawns where thumb touches)",
-    );
-    widgets::checkbox(
-        ui,
-        p,
-        &mut prefs.left_handed,
-        "Left-handed layout (swap thumbstick and action buttons)",
-    );
-    widgets::checkbox(ui, p, &mut prefs.haptics_enabled, "Haptic feedback (long-press, Auto-Run, actions)");
-
-    ui.add_space(4.0);
-    stepper_slider(ui, p, "Touch camera sensitivity", &mut prefs.camera_sensitivity, 0.3..=2.5, 0.1);
-    stepper_slider(ui, p, "Virtual pad opacity", &mut prefs.pad_opacity, 0.3..=1.0, 0.05);
-
-    ui.add_space(8.0);
-    if widgets::action_button(
-        ui,
-        p,
-        "refresh",
-        "Reset mobile controls",
-        widgets::ActionKind::Flat,
-        Vec2::new(0.0, 38.0),
-    )
-    .clicked()
-    {
-        prefs = MobilePrefs::default();
-    }
+        ui.add_space(8.0);
+        if widgets::action_button(
+            ui,
+            p,
+            "refresh",
+            "Reset mobile controls",
+            widgets::ActionKind::Flat,
+            Vec2::new(0.0, 38.0),
+        )
+        .clicked()
+        {
+            prefs = MobilePrefs::default();
+        }
+    });
 
     if prefs != before {
         set(prefs);
@@ -170,15 +249,34 @@ mod tests {
         let prefs = MobilePrefs::default();
         assert_eq!(prefs.pad_mode(), TouchPadMode::Floating);
         assert!(prefs.haptics_enabled);
+        assert!(prefs.auto_run_enabled);
         assert!(!prefs.left_handed);
 
         let fixed = MobilePrefs {
             floating_pad: false,
+            auto_run_enabled: false,
             ..prefs
         };
         assert_eq!(fixed.pad_mode(), TouchPadMode::Fixed);
         let json = serde_json::to_string(&fixed).expect("serialize");
         let parsed: MobilePrefs = serde_json::from_str(&json).expect("deserialize");
         assert_eq!(parsed, fixed);
+    }
+
+    #[test]
+    fn mobile_max_fps_preset_reduces_gpu_load() {
+        let mut s = Settings::default();
+        apply_mobile_max_fps(&mut s);
+        assert!(!s.render_scale_auto);
+        assert_eq!(s.render_scale_percent, 50);
+        assert!(!s.glow);
+        assert!(!s.vsync);
+        assert!(s.draw_distance <= 64.0);
+        assert_eq!(s.shadow_quality, 0);
+
+        apply_mobile_balanced(&mut s);
+        assert!(s.render_scale_auto);
+        assert!(!s.glow);
+        assert!(s.vsync);
     }
 }

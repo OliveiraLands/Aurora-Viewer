@@ -1018,6 +1018,22 @@ impl Renderer {
         })
     }
 
+    /// Initializes the OpenGL (`glow`) compatibility-tier renderer directly on
+    /// the calling (event-loop) thread, used on Android when background Vulkan
+    /// initialization fails (e.g. drivers without descriptor indexing).
+    pub fn new_glow_fallback<W>(window: Arc<W>, width: u32, height: u32, vsync: bool) -> Result<Renderer, RenderError>
+    where
+        W: wgpu::rwh::HasWindowHandle + wgpu::rwh::HasDisplayHandle + Send + Sync + 'static,
+    {
+        Self::new_glow(
+            window,
+            width,
+            height,
+            vsync,
+            crate::backend_choice::FallbackReason::IncompatibleNativeHardware,
+        )
+    }
+
     /// Initializes the OpenGL (`glow`) compatibility-tier renderer.
     fn new_glow<W>(
         window: Arc<W>,
@@ -1065,7 +1081,7 @@ impl Renderer {
             mobile_stereo: false,
             vr: Arc::new(crate::vr_control::Control::new(false)),
             info,
-            geometry: GeometryArena::new_cpu(256 << 20),
+            geometry: GeometryArena::new_cpu(if cfg!(target_os = "android") { 128 << 20 } else { 256 << 20 }),
             uploads: UploadQueue::new_compat(),
             records: RecordStore::new_cpu(),
             textures: TextureTable::new_compat(slots, gl_info.max_texture_size),

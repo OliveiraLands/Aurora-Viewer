@@ -27184,13 +27184,29 @@ impl ApplicationHandler for App {
                         if let Some(handle) = pending.handle {
                             let _ = handle.join();
                         }
+                        let created = match created {
+                            Ok(renderer) => Ok(renderer.into_inner()),
+                            Err(vulkan_err) => {
+                                log::warn!("Android Vulkan init failed ({vulkan_err}); falling back to OpenGL ES compatibility renderer");
+                                crate::android::crashlytics_log("about_to_wait: Vulkan failed, trying OpenGL ES fallback");
+                                let size = pending.window.inner_size();
+                                match Renderer::new_glow_fallback(pending.window.clone(), size.width, size.height, self.settings.vsync) {
+                                    Ok(renderer) => {
+                                        crate::android::crashlytics_set_key("gpu_name", &renderer.info.name);
+                                        crate::android::crashlytics_set_key("gpu_backend", &renderer.info.backend);
+                                        crate::android::crashlytics_log("about_to_wait: OpenGL ES fallback ready");
+                                        Ok(renderer)
+                                    }
+                                    Err(gl_err) => {
+                                        log::error!("Android OpenGL ES fallback also failed: {gl_err}");
+                                        crate::android::crashlytics_record_error(&format!("OpenGL ES fallback failed: {gl_err}"));
+                                        Err(vulkan_err)
+                                    }
+                                }
+                            }
+                        };
                         event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
-                        self.finish_renderer_startup(
-                            pending.window,
-                            created.map(aurora_render::SendRenderer::into_inner),
-                            pending.capture,
-                            event_loop,
-                        );
+                        self.finish_renderer_startup(pending.window, created, pending.capture, event_loop);
                     }
                     Err(crossbeam_channel::TryRecvError::Empty) => {
                         self.pending_android_gfx = Some(pending);

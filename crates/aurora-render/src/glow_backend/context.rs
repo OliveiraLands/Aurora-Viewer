@@ -11,7 +11,12 @@ use std::sync::Arc;
 
 /// Whether the `glow` compatibility backend is compiled for this target.
 pub const fn is_compiled_in() -> bool {
-    cfg!(any(target_os = "windows", target_os = "linux", target_os = "macos"))
+    cfg!(any(
+        target_os = "windows",
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "android"
+    ))
 }
 
 /// Basic OpenGL device/driver metadata queried after context creation.
@@ -61,13 +66,23 @@ impl GlowContext {
         let surface = unsafe { display.create_window_surface(&config, &surface_attrs) }
             .map_err(|e| format!("failed to create OpenGL window surface: {e}"))?;
 
-        let core_33 = ContextAttributesBuilder::new()
+        #[cfg(target_os = "android")]
+        let primary_attrs = ContextAttributesBuilder::new()
+            .with_context_api(ContextApi::Gles(Some(Version::new(3, 0))))
+            .build(Some(raw_window));
+        #[cfg(target_os = "android")]
+        let fallback_attrs = ContextAttributesBuilder::new()
+            .with_context_api(ContextApi::Gles(None))
+            .build(Some(raw_window));
+        #[cfg(not(target_os = "android"))]
+        let primary_attrs = ContextAttributesBuilder::new()
             .with_context_api(ContextApi::OpenGl(Some(Version::new(3, 3))))
             .build(Some(raw_window));
+        #[cfg(not(target_os = "android"))]
         let fallback_attrs = ContextAttributesBuilder::new().build(Some(raw_window));
 
         // SAFETY: `config` and `raw_window` belong to `display`.
-        let not_current = unsafe { display.create_context(&config, &core_33) }
+        let not_current = unsafe { display.create_context(&config, &primary_attrs) }
             .or_else(|_| unsafe { display.create_context(&config, &fallback_attrs) })
             .map_err(|e| format!("failed to create OpenGL context: {e}"))?;
 
@@ -84,7 +99,11 @@ impl GlowContext {
             let vendor = gl.get_parameter_string(glow::VENDOR);
             let version = gl.get_parameter_string(glow::VERSION);
             let max_tex = gl.get_parameter_i32(glow::MAX_TEXTURE_SIZE).max(1024) as u32;
-            log::info!("OpenGL probed: renderer='{renderer}', vendor='{vendor}', version='{version}', max_tex={max_tex}");
+            log::info!(
+                "OpenGL probed: renderer='{renderer}', vendor='{vendor}', version='{version}', max_tex={max_tex}, color={:?}, srgb={}",
+                config.color_buffer_type(),
+                config.srgb_capable(),
+            );
             GlowInfo {
                 renderer,
                 vendor,
@@ -159,6 +178,8 @@ fn display_preference(_raw_window: wgpu::rwh::RawWindowHandle) -> DisplayApiPref
 
 fn pick_config(display: &Display, raw_window: wgpu::rwh::RawWindowHandle) -> Result<Config, String> {
     let builder = ConfigTemplateBuilder::new().with_alpha_size(8).with_depth_size(24);
+    #[cfg(target_os = "android")]
+    let builder = builder.with_api(glutin::config::Api::GLES3);
     #[cfg(target_os = "windows")]
     let builder = builder.compatible_with_native_window(raw_window);
     #[cfg(not(target_os = "windows"))]
@@ -171,11 +192,32 @@ fn pick_config(display: &Display, raw_window: wgpu::rwh::RawWindowHandle) -> Res
     configs
         .reduce(|best, cfg| {
             // Prefer hardware-accelerated pixel formats over GDI Generic (OpenGL 1.1),
-            // and 0-sample configs for the default framebuffer.
+            // true 8-bit RGB (never RGB565), non-sRGB default framebuffer (our shaders
+            // encode sRGB explicitly), and 0-sample configs for the default framebuffer.
             let cfg_hw = cfg.hardware_accelerated();
             let best_hw = best.hardware_accelerated();
             if cfg_hw != best_hw {
                 return if cfg_hw { cfg } else { best };
+            }
+            let is_rgb8 = |c: &Config| {
+                matches!(
+                    c.color_buffer_type(),
+                    Some(glutin::config::ColorBufferType::Rgb {
+                        r_size: 8,
+                        g_size: 8,
+                        b_size: 8
+                    })
+                )
+            };
+            let cfg_rgb8 = is_rgb8(&cfg);
+            let best_rgb8 = is_rgb8(&best);
+            if cfg_rgb8 != best_rgb8 {
+                return if cfg_rgb8 { cfg } else { best };
+            }
+            let cfg_srgb = cfg.srgb_capable();
+            let best_srgb = best.srgb_capable();
+            if cfg_srgb != best_srgb {
+                return if !cfg_srgb { cfg } else { best };
             }
             if cfg.num_samples() < best.num_samples() { cfg } else { best }
         })

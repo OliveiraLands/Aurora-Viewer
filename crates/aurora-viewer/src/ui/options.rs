@@ -1944,7 +1944,7 @@ fn body(ui: &mut egui::Ui, p: &Palette, s: &mut Settings, d: &Settings, st: &mut
                     .max_rect(main.shrink2(vec2(10.0, 8.0)))
                     .layout(egui::Layout::top_down(egui::Align::Min)),
             );
-            crate::ui::mobile_prefs::show_panel(&mut panel_ui, p);
+            crate::ui::mobile_prefs::show_panel(&mut panel_ui, p, s, &mut r.changed);
         } else {
             let searching = !st.query.trim().is_empty();
             let content_rect = page_area(ui, p, s, d, st, r, main, searching);
