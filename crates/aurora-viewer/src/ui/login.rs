@@ -281,6 +281,7 @@ pub fn draw_background(ui: &egui::Ui, p: &Palette) {
     let painter = ctx.layer_painter(egui::LayerId::background());
     let t = ctx.input(|i| i.time) as f32;
     super::aurora_bg::paint(&painter, p, rect, t, 1.0, super::aurora_bg::snow::amount(ctx));
+    super::aurora_bg::guiding_star::paint(&painter, p, rect, t, super::aurora_bg::guiding_star::amount(ctx));
     // slow animation: ~30 images/s are plenty
     ctx.request_repaint_after(std::time::Duration::from_millis(33));
 }

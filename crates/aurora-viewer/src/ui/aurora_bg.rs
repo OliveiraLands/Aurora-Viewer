@@ -4,6 +4,7 @@
 //! Drawn with egui meshes: a few hundred vertices, no textures. In December
 //! it snows over it (`snow`).
 
+pub mod guiding_star;
 pub mod snow;
 
 use crate::theme::Palette;
