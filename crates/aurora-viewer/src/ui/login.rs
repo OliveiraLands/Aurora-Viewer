@@ -1187,13 +1187,11 @@ pub fn show(
                     }
                     // the login would travel unencrypted: the user decides
                     if let Some(server) = form.unencrypted_server.clone() {
-                        ui.add_space(8.0);
-                        widgets::divider(ui, p);
-                        ui.label(RichText::new(aurora_i18n::tr!("ui-login-unencrypted")).strong().color(p.amber));
+                        ui.add_space(4.0);
                         ui.label(
                             RichText::new(aurora_i18n::tr!("ui-login-unencrypted-body", server = server.as_str()))
-                                .size(12.0)
-                                .color(p.muted),
+                                .size(11.5)
+                                .color(p.amber),
                         );
                         if ui
                             .add_enabled(

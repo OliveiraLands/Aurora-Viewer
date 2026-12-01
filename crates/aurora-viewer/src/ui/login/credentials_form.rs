@@ -197,9 +197,12 @@ pub fn content(
             }
             // the login would travel unencrypted: the user decides
             if let Some(server) = &form.unencrypted_server {
-                ui.add_space(8.0);
-                ui.label(RichText::new(aurora_i18n::tr!("ui-login-unencrypted")).strong().color(p.amber));
-                ui.label(aurora_i18n::tr!("ui-login-unencrypted-body", server = server.as_str()));
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(aurora_i18n::tr!("ui-login-unencrypted-body", server = server.as_str()))
+                        .size(11.5)
+                        .color(p.amber),
+                );
                 widgets::checkbox(ui, p, &mut form.accept_unencrypted, aurora_i18n::tr!("ui-login-unencrypted-accept"));
             }
             if let Some(error) = &form.error {
