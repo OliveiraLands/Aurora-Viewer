@@ -1,3 +1,15 @@
+// Original copyright notices of the code this file ports or follows, from the
+// Second Life viewer and Firestorm sources (indra/):
+//   newview/fspanellogin.cpp, newview/fspanellogin.h,
+//   newview/llpanellogin.cpp, newview/llpanellogin.h
+//     Copyright (C) 2010, Linden Research, Inc.
+//     originally LGPL 2.1 only
+// Firestorm's changes to these sources: Copyright (C) The Phoenix Firestorm
+// Project, Inc. Translated to Rust and modified by the Aurora Viewer
+// contributors from October 2026 on (dates in the Git history). LGPL 2.1 code
+// is distributed here under GPL-3.0-or-later.
+// See NOTICE.md.
+
 //! Account cards and separate Add button: user-selected Aurora design.
 //! Account selection follows LLPanelLogin::onUserListCommit (Firestorm).
 use super::{LoginAction, LoginForm, derez, img};
@@ -114,7 +126,14 @@ pub fn show(
     super::draw_background(ui, p);
     let ctx = ui.ctx().clone();
     let grids_open = crate::ui::grids::is_open(&ctx);
-    let screen = crate::ui::layout::usable_rect(&ctx);
+    let touch_device = crate::touch::FormFactor::is_touch_device();
+    let responsive = if touch_device {
+        Some(crate::touch::ResponsiveLayout::from_ctx(&ctx))
+    } else {
+        None
+    };
+    let ime_open = responsive.is_some_and(|l| l.ime_visible());
+    let screen = responsive.map_or_else(|| crate::ui::layout::usable_rect(&ctx), |l| l.usable_rect);
     if form.block_reason.is_some() && !form.busy {
         form.transition = None;
     }
@@ -162,10 +181,21 @@ pub fn show(
         }
         form.selection_shown_for = Some(current_key.clone());
     }
-    let card_width = layout.card_width;
+    let available_height = if ime_open {
+        (screen.height() - 16.0).max(100.0)
+    } else {
+        (screen.height() - if first_account { 84.0 } else { 148.0 }).max(100.0)
+    };
+    let side_by_side = available_height < 580.0 && screen.width() >= 540.0;
+    let count = visible.len().min(per_page);
+    let card_width = if side_by_side && count <= 1 {
+        (layout.main_width - if paginated { layout.arrow_space + 2.0 * layout.peek } else { 0.0 })
+            .clamp(layout.card_width, 460.0)
+    } else {
+        layout.card_width
+    };
     // The overlay frame includes a one-point stroke on each side.
     let inner_width = card_width - 2.0 * f32::from(layout.margin) - 2.0;
-    let count = visible.len().min(per_page);
     let width = count as f32 * card_width + count.saturating_sub(1) as f32 * layout.gap;
     let stride = card_width + layout.gap;
     let track_width = width + 2.0 * layout.peek;
@@ -181,13 +211,20 @@ pub fn show(
         && !form.signup_open
         && !egui::Popup::is_any_open(&ctx)
         && ctx.input(|i| i.modifiers == egui::Modifiers::NONE && i.key_pressed(egui::Key::Enter));
-    let available_height = (screen.height() - if first_account { 84.0 } else { 148.0 }).max(100.0);
     let content_height = if form.content_height > 0.0 { form.content_height } else { 650.0 };
-    let top = ((screen.height() - 112.0 - content_height.min(available_height)) / 2.0).max(12.0);
+    let top = if ime_open {
+        screen.top() + 8.0
+    } else {
+        screen.top() + ((screen.height() - 112.0 - content_height.min(available_height)) / 2.0).max(12.0)
+    };
     let portrait_height =
         ((screen.height() - 560.0) * 0.15 + 88.0).clamp(88.0, if screen.height() < 800.0 { 100.0 } else { 160.0 }) * layout.scale;
     let place_height = (if screen.height() < 800.0 { 84.0 } else { 112.0 }) * layout.scale;
-    let arrow_top = (portrait_height + place_height + 190.0 * layout.text_scale) / 2.0 - 19.0;
+    let arrow_top = if side_by_side {
+        96.0 * layout.text_scale
+    } else {
+        (portrait_height + place_height + 190.0 * layout.text_scale) / 2.0 - 19.0
+    };
     wheel(&ctx, settings, form, &layout);
     current_key = (settings.login_uri(), settings.username.trim().to_lowercase());
     egui::Area::new(Id::unique("accounts_content"))
@@ -206,32 +243,60 @@ pub fn show(
             ui.spacing_mut().item_spacing.y = 4.0;
             let scroll = egui::ScrollArea::vertical()
                 .id_salt("accounts_content_scroll")
-                .scroll_source(egui::scroll_area::ScrollSource {
-                    drag: egui::scroll_area::DragScroll::Never,
-                    ..Default::default()
+                .scroll_source(if touch_device {
+                    egui::scroll_area::ScrollSource::default()
+                } else {
+                    egui::scroll_area::ScrollSource {
+                        drag: egui::scroll_area::DragScroll::Never,
+                        ..Default::default()
+                    }
                 })
                 .max_height(available_height)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
                     ui.vertical_centered(|ui| {
-                        if let Some(logo) = logo {
-                            ui.add(
-                                egui::Image::new(logo)
-                                    .fit_to_exact_size(Vec2::splat((if screen.height() < 800.0 { 32.0 } else { 64.0 }) * layout.scale)),
-                            );
+                        if !ime_open {
+                            if side_by_side {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 8.0;
+                                    if let Some(logo) = logo {
+                                        ui.add(egui::Image::new(logo).fit_to_exact_size(Vec2::splat(28.0 * layout.scale)));
+                                    }
+                                    ui.label(
+                                        RichText::new(crate::brand::APP_NAME)
+                                            .size(20.0 * layout.text_scale)
+                                            .strong()
+                                            .color(p.ink),
+                                    );
+                                    ui.label(
+                                        RichText::new(crate::ui::login::client_tagline())
+                                            .size(12.0 * layout.text_scale)
+                                            .color(p.violet_pale),
+                                    );
+                                });
+                                ui.add_space(4.0);
+                            } else {
+                                if let Some(logo) = logo {
+                                    ui.add(
+                                        egui::Image::new(logo).fit_to_exact_size(Vec2::splat(
+                                            (if screen.height() < 800.0 { 32.0 } else { 64.0 }) * layout.scale,
+                                        )),
+                                    );
+                                }
+                                ui.label(
+                                    RichText::new(crate::brand::APP_NAME)
+                                        .size(28.0 * layout.text_scale)
+                                        .strong()
+                                        .color(p.ink),
+                                );
+                                ui.label(
+                                    RichText::new(crate::ui::login::client_tagline())
+                                        .size(13.0 * layout.text_scale)
+                                        .color(p.violet_pale),
+                                );
+                                ui.add_space(8.0);
+                            }
                         }
-                        ui.label(
-                            RichText::new(crate::brand::APP_NAME)
-                                .size(28.0 * layout.text_scale)
-                                .strong()
-                                .color(p.ink),
-                        );
-                        ui.label(
-                            RichText::new(crate::ui::login::client_tagline())
-                                .size(13.0 * layout.text_scale)
-                                .color(p.violet_pale),
-                        );
-                        ui.add_space(8.0);
                         if first_account {
                             ui.label(
                                 RichText::new(aurora_i18n::tr!("login-accounts-first-title"))
@@ -419,114 +484,191 @@ pub fn show(
                                                         }
                                                     }
                                                     ui.spacing_mut().interact_size.y *= layout.text_scale;
-                                                    let (portrait_rect, portrait_response) =
-                                                        ui.allocate_exact_size(Vec2::new(inner_width, portrait_height), Sense::click());
-                                                    let accent = if index.is_multiple_of(2) { p.violet } else { p.teal };
-                                                    let mut mesh = egui::Mesh::default();
-                                                    for (at, color) in [
-                                                        (portrait_rect.left_top(), accent.gamma_multiply(0.40 + hover * 0.14)),
-                                                        (portrait_rect.right_top(), p.indigo.gamma_multiply(0.50)),
-                                                        (portrait_rect.right_bottom(), p.panel),
-                                                        (portrait_rect.left_bottom(), p.panel),
-                                                    ] {
-                                                        mesh.colored_vertex(at, color);
-                                                    }
-                                                    mesh.add_triangle(0, 1, 2);
-                                                    mesh.add_triangle(0, 2, 3);
-                                                    ui.painter().add(egui::Shape::mesh(mesh));
-                                                    if let Some(texture) = account.agent.and_then(|agent| form.portraits.get(&agent)) {
-                                                        let size = texture.size_vec2();
-                                                        let fitted =
-                                                            size * (portrait_rect.width() / size.x).min(portrait_rect.height() / size.y);
-                                                        ui.painter().image(
-                                                            texture.id(),
-                                                            Rect::from_center_size(portrait_rect.center(), fitted),
-                                                            Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
-                                                            widgets::PICTURE_TINT,
-                                                        );
-                                                    } else {
-                                                        img(
-                                                            ui,
-                                                            icons,
-                                                            "user-filled",
-                                                            Rect::from_center_size(
-                                                                portrait_rect.center(),
-                                                                Vec2::splat(portrait_height * 0.8),
-                                                            ),
-                                                            p.violet_pale.gamma_multiply(0.75),
-                                                        );
-                                                    }
-                                                    ui.add_space(8.0);
-                                                    ui.add(widgets::elided_label(
-                                                        ui,
-                                                        RichText::new(&account.username)
-                                                            .size(16.0 * layout.text_scale)
-                                                            .strong()
-                                                            .color(p.ink),
-                                                        inner_width,
-                                                    ));
-                                                    ui.add_space(6.0);
-                                                    let mut favorites =
-                                                        super::StartFavorites::of(&form.favorites, &form.start_favorite, &previous);
-                                                    if controls(ui, &mut account, &mut form.start_slurl, &mut favorites, &settings.grids) {
-                                                        edited = Some((index, previous.clone(), account.clone()));
-                                                    }
-                                                    favorites.keep(&mut form.start_favorite, previous.clone());
-                                                    ui.add_space(8.0);
-                                                    ui.label(
-                                                        RichText::new(aurora_i18n::tr!("login-accounts-last-place"))
-                                                            .size(11.5 * layout.text_scale)
-                                                            .color(p.muted),
-                                                    );
-                                                    let (place_rect, place_response) =
-                                                        ui.allocate_exact_size(Vec2::new(inner_width, place_height), Sense::click());
-                                                    if let Some(texture) =
-                                                        account.last_place.as_ref().and_then(|place| form.places.get(place))
-                                                    {
-                                                        let size = texture.size_vec2();
-                                                        let ratio = place_rect.width() / place_rect.height();
-                                                        let source = size.x / size.y;
-                                                        let uv_size = if source > ratio {
-                                                            Vec2::new(ratio / source, 1.0)
+                                                    let paint_portrait = |ui: &mut egui::Ui, agent: Option<uuid::Uuid>, w: f32, h: f32| {
+                                                        let (portrait_rect, portrait_response) =
+                                                            ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
+                                                        let accent = if index.is_multiple_of(2) { p.violet } else { p.teal };
+                                                        let mut mesh = egui::Mesh::default();
+                                                        for (at, color) in [
+                                                            (portrait_rect.left_top(), accent.gamma_multiply(0.40 + hover * 0.14)),
+                                                            (portrait_rect.right_top(), p.indigo.gamma_multiply(0.50)),
+                                                            (portrait_rect.right_bottom(), p.panel),
+                                                            (portrait_rect.left_bottom(), p.panel),
+                                                        ] {
+                                                            mesh.colored_vertex(at, color);
+                                                        }
+                                                        mesh.add_triangle(0, 1, 2);
+                                                        mesh.add_triangle(0, 2, 3);
+                                                        ui.painter().add(egui::Shape::mesh(mesh));
+                                                        if let Some(texture) = agent.and_then(|agent| form.portraits.get(&agent)) {
+                                                            let size = texture.size_vec2();
+                                                            let fitted =
+                                                                size * (portrait_rect.width() / size.x).min(portrait_rect.height() / size.y);
+                                                            ui.painter().image(
+                                                                texture.id(),
+                                                                Rect::from_center_size(portrait_rect.center(), fitted),
+                                                                Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
+                                                                widgets::PICTURE_TINT,
+                                                            );
                                                         } else {
-                                                            Vec2::new(1.0, source / ratio)
+                                                            img(
+                                                                ui,
+                                                                icons,
+                                                                "user-filled",
+                                                                Rect::from_center_size(portrait_rect.center(), Vec2::splat(h * 0.8)),
+                                                                p.violet_pale.gamma_multiply(0.75),
+                                                            );
+                                                        }
+                                                        portrait_response
+                                                    };
+                                                    let paint_place =
+                                                        |ui: &mut egui::Ui, last_place: Option<&crate::login_accounts::LastPlace>, w: f32, h: f32| {
+                                                            ui.label(
+                                                                RichText::new(aurora_i18n::tr!("login-accounts-last-place"))
+                                                                    .size(11.5 * layout.text_scale)
+                                                                    .color(p.muted),
+                                                            );
+                                                            let (place_rect, place_response) =
+                                                                ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
+                                                            if let Some(texture) = last_place.and_then(|place| form.places.get(place)) {
+                                                                let size = texture.size_vec2();
+                                                                let ratio = place_rect.width() / place_rect.height();
+                                                                let source = size.x / size.y;
+                                                                let uv_size = if source > ratio {
+                                                                    Vec2::new(ratio / source, 1.0)
+                                                                } else {
+                                                                    Vec2::new(1.0, source / ratio)
+                                                                };
+                                                                ui.painter().image(
+                                                                    texture.id(),
+                                                                    place_rect,
+                                                                    Rect::from_center_size(egui::pos2(0.5, 0.5), uv_size),
+                                                                    widgets::PICTURE_TINT,
+                                                                );
+                                                            } else {
+                                                                ui.painter().rect_filled(place_rect, ui.visuals().window_corner_radius, p.field);
+                                                                img(
+                                                                    ui,
+                                                                    icons,
+                                                                    "map-pin-filled",
+                                                                    Rect::from_center_size(place_rect.center(), Vec2::splat(24.0)),
+                                                                    p.muted,
+                                                                );
+                                                            }
+                                                            ui.add(widgets::elided_label(
+                                                                ui,
+                                                                RichText::new(last_place.map_or_else(
+                                                                    || aurora_i18n::tr!("login-accounts-place-after-visit"),
+                                                                    |place| place.region.as_str(),
+                                                                ))
+                                                                .size(11.0 * layout.text_scale)
+                                                                .color(p.muted),
+                                                                w,
+                                                            ));
+                                                            place_response
                                                         };
-                                                        ui.painter().image(
-                                                            texture.id(),
-                                                            place_rect,
-                                                            Rect::from_center_size(egui::pos2(0.5, 0.5), uv_size),
-                                                            widgets::PICTURE_TINT,
-                                                        );
+                                                    let (portrait_response, place_response, response) = if side_by_side && inner_width >= 230.0 {
+                                                        // Short window: place the form + Log in button on the left and
+                                                        // the avatar portrait & last-place preview on the right so the
+                                                        // Log in button stays visible without vertical scrolling.
+                                                        let gap = 10.0;
+                                                        let left_w = ((inner_width - gap) * 0.58).max(130.0);
+                                                        let right_w = (inner_width - gap - left_w).max(84.0);
+                                                        let compact_portrait_h = (portrait_height * 0.65).clamp(64.0, 96.0);
+                                                        let compact_place_h = (place_height * 0.65).clamp(52.0, 72.0);
+                                                        let mut portrait_resp = None;
+                                                        let mut place_resp = None;
+                                                        let mut login_resp = None;
+                                                        ui.horizontal_top(|ui| {
+                                                            ui.spacing_mut().item_spacing.x = gap;
+                                                            ui.vertical(|ui| {
+                                                                ui.set_width(left_w);
+                                                                ui.add(widgets::elided_label(
+                                                                    ui,
+                                                                    RichText::new(&account.username)
+                                                                        .size(16.0 * layout.text_scale)
+                                                                        .strong()
+                                                                        .color(p.ink),
+                                                                    left_w,
+                                                                ));
+                                                                ui.add_space(4.0);
+                                                                let mut favorites = super::StartFavorites::of(
+                                                                    &form.favorites,
+                                                                    &form.start_favorite,
+                                                                    &previous,
+                                                                );
+                                                                if controls(
+                                                                    ui,
+                                                                    &mut account,
+                                                                    &mut form.start_slurl,
+                                                                    &mut favorites,
+                                                                    &settings.grids,
+                                                                ) {
+                                                                    edited = Some((index, previous.clone(), account.clone()));
+                                                                }
+                                                                favorites.keep(&mut form.start_favorite, previous.clone());
+                                                                ui.add_space(10.0);
+                                                                login_resp = Some(widgets::action_button_if(
+                                                                    ui,
+                                                                    p,
+                                                                    "login-2",
+                                                                    aurora_i18n::tr!("ui-login-log-in"),
+                                                                    if selected { ActionKind::Primary } else { ActionKind::Flat },
+                                                                    Vec2::new(left_w, 34.0 * layout.text_scale),
+                                                                    form.block_reason.is_none(),
+                                                                ));
+                                                            });
+                                                            ui.vertical(|ui| {
+                                                                ui.set_width(right_w);
+                                                                portrait_resp =
+                                                                    Some(paint_portrait(ui, account.agent, right_w, compact_portrait_h));
+                                                                ui.add_space(6.0);
+                                                                place_resp = Some(paint_place(
+                                                                    ui,
+                                                                    account.last_place.as_ref(),
+                                                                    right_w,
+                                                                    compact_place_h,
+                                                                ));
+                                                            });
+                                                        });
+                                                        (
+                                                            portrait_resp.expect("portrait"),
+                                                            place_resp.expect("place"),
+                                                            login_resp.expect("login"),
+                                                        )
                                                     } else {
-                                                        ui.painter().rect_filled(place_rect, ui.visuals().window_corner_radius, p.field);
-                                                        img(
+                                                        let portrait_response = paint_portrait(ui, account.agent, inner_width, portrait_height);
+                                                        ui.add_space(8.0);
+                                                        ui.add(widgets::elided_label(
                                                             ui,
-                                                            icons,
-                                                            "map-pin-filled",
-                                                            Rect::from_center_size(place_rect.center(), Vec2::splat(24.0)),
-                                                            p.muted,
+                                                            RichText::new(&account.username)
+                                                                .size(16.0 * layout.text_scale)
+                                                                .strong()
+                                                                .color(p.ink),
+                                                            inner_width,
+                                                        ));
+                                                        ui.add_space(6.0);
+                                                        let mut favorites =
+                                                            super::StartFavorites::of(&form.favorites, &form.start_favorite, &previous);
+                                                        if controls(ui, &mut account, &mut form.start_slurl, &mut favorites, &settings.grids) {
+                                                            edited = Some((index, previous.clone(), account.clone()));
+                                                        }
+                                                        favorites.keep(&mut form.start_favorite, previous.clone());
+                                                        ui.add_space(8.0);
+                                                        let place_response =
+                                                            paint_place(ui, account.last_place.as_ref(), inner_width, place_height);
+                                                        ui.add_space(14.0);
+                                                        let response = widgets::action_button_if(
+                                                            ui,
+                                                            p,
+                                                            "login-2",
+                                                            aurora_i18n::tr!("ui-login-log-in"),
+                                                            if selected { ActionKind::Primary } else { ActionKind::Flat },
+                                                            Vec2::new(inner_width, 36.0 * layout.text_scale),
+                                                            form.block_reason.is_none(),
                                                         );
-                                                    }
-                                                    ui.add(widgets::elided_label(
-                                                        ui,
-                                                        RichText::new(account.last_place.as_ref().map_or_else(
-                                                            || aurora_i18n::tr!("login-accounts-place-after-visit"),
-                                                            |place| place.region.as_str(),
-                                                        ))
-                                                        .size(11.0 * layout.text_scale)
-                                                        .color(p.muted),
-                                                        inner_width,
-                                                    ));
-                                                    ui.add_space(14.0);
-                                                    let response = widgets::action_button_if(
-                                                        ui,
-                                                        p,
-                                                        "login-2",
-                                                        aurora_i18n::tr!("ui-login-log-in"),
-                                                        if selected { ActionKind::Primary } else { ActionKind::Flat },
-                                                        Vec2::new(inner_width, 36.0 * layout.text_scale),
-                                                        form.block_reason.is_none(),
-                                                    );
+                                                        (portrait_response, place_response, response)
+                                                    };
                                                     action_rect = response.rect;
                                                     if (portrait_response.clicked() || place_response.clicked() || response.clicked())
                                                         && form.block_reason.is_none()
@@ -595,6 +737,7 @@ pub fn show(
                             }
                         });
                     }
+                    crate::ui::ime_composer::keep_focused_visible(ui);
                 });
             form.content_height = scroll.content_size.y;
         });

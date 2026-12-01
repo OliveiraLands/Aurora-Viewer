@@ -1,3 +1,17 @@
+// Original copyright notices of the code this file ports or follows, from the
+// Second Life viewer and Firestorm sources (indra/):
+//   newview/fspanellogin.cpp, newview/fspanellogin.h,
+//   newview/llfloatertos.cpp, newview/llfloatertos.h,
+//   newview/lllogininstance.cpp, newview/lllogininstance.h,
+//   newview/llpanellogin.cpp, newview/llpanellogin.h
+//     Copyright (C) 2010, Linden Research, Inc.
+//     originally LGPL 2.1 only
+// Firestorm's changes to these sources: Copyright (C) The Phoenix Firestorm
+// Project, Inc. Translated to Rust and modified by the Aurora Viewer
+// contributors from October 2026 on (dates in the Git history). LGPL 2.1 code
+// is distributed here under GPL-3.0-or-later.
+// See NOTICE.md.
+
 //! Login screen: animated aurora background, brand block and the login
 //! card in the middle, version and news panels on the right, community
 //! links at the bottom left. Cards and buttons use the surfaces of the
@@ -266,7 +280,7 @@ pub fn draw_background(ui: &egui::Ui, p: &Palette) {
     let rect = ctx.content_rect();
     let painter = ctx.layer_painter(egui::LayerId::background());
     let t = ctx.input(|i| i.time) as f32;
-    super::aurora_bg::paint(&painter, p, rect, t, 1.0);
+    super::aurora_bg::paint(&painter, p, rect, t, 1.0, super::aurora_bg::snow::amount(ctx));
     // slow animation: ~30 images/s are plenty
     ctx.request_repaint_after(std::time::Duration::from_millis(33));
 }
@@ -618,8 +632,20 @@ fn glass_card<R>(
                 0.13 * strength,
             ),
         ];
-        behind.0.set(behind.1, egui::Shape::Vec(lights.clone()));
-        let mut shapes = super::aurora_bg::frosted_pane(p, ctx.content_rect(), ctx.input(|i| i.time) as f32, rect, lights);
+        // The spill fades out on its own: clipped to the card's area (the
+        // sidebar's column), it ended in a straight edge above the cards.
+        // `set_clip_rect`, not `with_clip_rect`, which only narrows the clip.
+        let mut spill = behind.0;
+        spill.set_clip_rect(ctx.content_rect());
+        spill.set(behind.1, egui::Shape::Vec(lights.clone()));
+        let mut shapes = super::aurora_bg::frosted_pane(
+            p,
+            ctx.content_rect(),
+            ctx.input(|i| i.time) as f32,
+            rect,
+            lights,
+            super::aurora_bg::snow::amount(ctx),
+        );
         let top = |height: f32| egui::Rect::from_min_size(rect.min, Vec2::new(rect.width(), height));
         if accent {
             shapes.push(strip(top(2.0), &[(0.0, p.violet), (1.0, p.teal)]));
@@ -787,18 +813,24 @@ pub fn show(
     let ctx = ui.ctx().clone();
     let screen = ctx.content_rect();
     let touch_device = crate::touch::FormFactor::is_touch_device();
-    let usable = if touch_device {
-        crate::touch::ResponsiveLayout::from_ctx(&ctx).usable_rect
+    let responsive = if touch_device {
+        Some(crate::touch::ResponsiveLayout::from_ctx(&ctx))
     } else {
-        screen
+        None
     };
+    let ime_open = responsive.is_some_and(|l| l.ime_visible());
+    let usable = responsive.map_or(screen, |l| l.usable_rect);
     let wide = screen.width() >= 1100.0;
     let short = usable.height() < 620.0;
     let compact = usable.width() < 600.0 || short;
     let area = egui::Id::unique("login_area");
     let buttons_top = screen.bottom() - BAR_MARGIN - BAR_BUTTON;
-    let lowest = buttons_top.min(usable.bottom()) - BAR_GAP;
-    let max_h = (lowest - usable.top().max(BAR_GAP)).max(160.0);
+    let lowest = if ime_open {
+        usable.bottom() - 8.0
+    } else {
+        buttons_top.min(usable.bottom()) - BAR_GAP
+    };
+    let max_h = (lowest - usable.top().max(if ime_open { 8.0 } else { BAR_GAP })).max(140.0);
     let last_height = ctx.memory(|m| m.area_rect(area)).map(|rect| rect.height());
     let overflows_vertically = last_height.is_some_and(|h| h >= max_h - 4.0);
     let card_w = if touch_device {
@@ -830,23 +862,36 @@ pub fn show(
         let top = usable.center().y + CENTER_OFFSET - height / 2.0;
         (top + height - lowest).min(top - usable.top().max(BAR_GAP)).max(0.0)
     });
-    let anchor_offset = if touch_device {
-        Vec2::new(
-            usable.center().x - screen.center().x,
-            usable.center().y - screen.center().y + CENTER_OFFSET - lift,
+    let side_by_side_brand = !ime_open && max_h < 540.0 && usable.width() >= 660.0;
+    let (anchor, anchor_offset) = if touch_device && (ime_open || short) {
+        // Pin to the top of `usable_rect` while the virtual keyboard is open or
+        // vertical space is tight so the card never bounces vertically during
+        // IME animations.
+        (
+            egui::Align2::CENTER_TOP,
+            Vec2::new(usable.center().x - screen.center().x, usable.top() + 8.0),
+        )
+    } else if touch_device {
+        (
+            egui::Align2::CENTER_CENTER,
+            Vec2::new(
+                usable.center().x - screen.center().x,
+                usable.center().y - screen.center().y + CENTER_OFFSET - lift,
+            ),
         )
     } else {
-        Vec2::new(0.0, CENTER_OFFSET - lift)
+        (egui::Align2::CENTER_CENTER, Vec2::new(0.0, CENTER_OFFSET - lift))
     };
     ctx.data_mut(|d| d.insert_temp(logo_drawn, drawn));
     egui::Area::new(area)
-        .anchor(egui::Align2::CENTER_CENTER, anchor_offset)
+        .anchor(anchor, anchor_offset)
         .show(&ctx, |ui| {
-            let mut draw_body = |ui: &mut egui::Ui| {
-                ui.set_width(card_w);
+            let draw_brand = |ui: &mut egui::Ui| {
                 ui.vertical_centered(|ui| {
                     if let Some(l) = logo {
-                        let drawn_logo = if short {
+                        let drawn_logo = if side_by_side_brand {
+                            logo_size.min(72.0)
+                        } else if short {
                             logo_size.min(44.0)
                         } else if compact {
                             logo_size.min(68.0)
@@ -870,9 +915,14 @@ pub fn show(
                             .size(if compact { 11.5 } else { 13.0 })
                             .color(p.violet_pale),
                     );
-                    ui.add_space(if compact { 10.0 } else { 18.0 });
+                    if !side_by_side_brand {
+                        ui.add_space(if compact { 10.0 } else { 18.0 });
+                    }
                 });
-                login_card = card(ui, p, card_margin, true, |ui| {
+            };
+            let mut draw_body = |ui: &mut egui::Ui| {
+                let mut draw_login_card = |ui: &mut egui::Ui| {
+                    login_card = card(ui, p, card_margin, true, |ui| {
                     ui.set_width(card_w - f32::from(card_margin) * 2.0);
                     if compact {
                         ui.spacing_mut().interact_size.y = ui.spacing().interact_size.y.min(32.0);
@@ -1013,7 +1063,7 @@ pub fn show(
                         // Requested UX: focus the first missing field, or Connect
                         // when credentials are ready. Firestorm giveFocus otherwise
                         // returns to the user-name field when both are present.
-                        if !form.focused && enabled {
+                        if !form.focused && enabled && !touch_device {
                             form.focused = true;
                             match mfa {
                                 Some(m) if form.mfa_token.is_empty() => m.request_focus(),
@@ -1169,13 +1219,38 @@ pub fn show(
                 })
                 .response
                 .rect;
+                };
+                if side_by_side_brand {
+                    let brand_w = 210.0;
+                    ui.set_width(card_w + 24.0 + brand_w);
+                    ui.horizontal_centered(|ui| {
+                        ui.spacing_mut().item_spacing.x = 24.0;
+                        ui.vertical(|ui| {
+                            ui.set_width(card_w);
+                            draw_login_card(ui);
+                        });
+                        ui.vertical(|ui| {
+                            ui.set_width(brand_w);
+                            draw_brand(ui);
+                        });
+                    });
+                } else {
+                    ui.set_width(card_w);
+                    if !ime_open {
+                        draw_brand(ui);
+                    }
+                    draw_login_card(ui);
+                }
             };
             if touch_device || short {
                 egui::ScrollArea::vertical()
                     .id_salt("login_scroll")
                     .max_height(max_h)
                     .auto_shrink([true, true])
-                    .show(ui, draw_body);
+                    .show(ui, |ui| {
+                        draw_body(ui);
+                        crate::ui::ime_composer::keep_focused_visible(ui);
+                    });
             } else {
                 draw_body(ui);
             }
@@ -1891,5 +1966,45 @@ mod tests {
             landscape_w >= 540.0,
             "expected wider login card on short screens, got {landscape_w}"
         );
+    }
+
+    /// The two lights of a login card spill around it and fade out on their
+    /// own: clipped to the sidebar's column, they ended in a straight edge
+    /// above the Version card.
+    #[test]
+    fn the_cards_light_spill_is_not_cut_at_the_sidebar_column() {
+        let ctx = egui::Context::default();
+        let mut settings = Settings::default();
+        let mut form = LoginForm::default();
+        let p = crate::theme::Theme::default().palette();
+        let icons = Icons::default();
+        let info = LoginInfo::preview_release("0.3.0");
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(2006.0, 1106.0));
+        let mut output = None;
+        for _ in 0..3 {
+            output = Some(test_output(ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ui| {
+                    show(ui, &p, &icons, None, &mut settings, &mut form, &info, None);
+                },
+            )));
+        }
+        let output = output.expect("three frames");
+        // the lights: wider than the sidebar, reaching above its top
+        let lights: Vec<_> = output
+            .shapes
+            .iter()
+            .filter(|s| {
+                let b = s.shape.visual_bounding_rect();
+                b.left() < screen.right() - 400.0 && b.right() > screen.right() && b.top() < 0.0 && b.width() < screen.width()
+            })
+            .collect();
+        assert!(!lights.is_empty(), "the Version card's lights");
+        for light in lights {
+            assert_eq!(light.clip_rect, screen, "a card's light is clipped short of the screen");
+        }
     }
 }

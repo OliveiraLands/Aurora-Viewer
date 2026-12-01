@@ -2,7 +2,7 @@
 
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use winit::platform::android::activity::AndroidApp;
@@ -18,6 +18,14 @@ static BACK_PRESSED: AtomicBool = AtomicBool::new(false);
 static SAFE_INSETS_PX: [AtomicU32; 4] = [AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0)];
 static IME_BOTTOM_PX: AtomicU32 = AtomicU32::new(0);
 static SOFT_KEYBOARD_SHOWN: AtomicBool = AtomicBool::new(false);
+static IME_DISMISSED_BY_SYSTEM: AtomicBool = AtomicBool::new(false);
+static IME_EPOCH: OnceLock<Instant> = OnceLock::new();
+static LAST_IME_SHOW_MS: AtomicU64 = AtomicU64::new(0);
+static LAST_IME_HIDE_MS: AtomicU64 = AtomicU64::new(0);
+
+fn ime_now_ms() -> u64 {
+    IME_EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
 
 /// Runtime (dangerous) permissions declared in `AndroidManifest.xml` that must
 /// be checked and requested before activating the main viewer.
@@ -444,22 +452,44 @@ pub(crate) fn window_insets_px() -> ([f32; 4], f32) {
     (safe, ime)
 }
 
+/// Returns `true` once when the user dismissed the Android soft keyboard
+/// natively (for example via the system down-arrow or Back button) so egui
+/// can surrender focus from the active `TextEdit` instead of re-opening it.
+pub(crate) fn take_system_ime_dismissed() -> bool {
+    IME_DISMISSED_BY_SYSTEM.swap(false, Ordering::Relaxed)
+}
+
 /// Synchronizes the Android soft keyboard with egui's text focus state.
 ///
-/// Uses a short debounce before hiding so a 1-frame focus flicker (for example
-/// while tapping a `TextEdit` or resizing a mobile sheet) does not dismiss the IME.
+/// Uses debounce + cooldown hysteresis so tapping between fields (e.g.
+/// Username -> Password) or layout shifts during the IME animation cannot
+/// trigger an open/close oscillation loop.
 pub(crate) fn sync_soft_keyboard(wants_keyboard: bool) {
     static HIDE_STREAK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+    const SHOW_TO_HIDE_COOLDOWN_MS: u64 = 500;
+    const HIDE_TO_SHOW_COOLDOWN_MS: u64 = 300;
+    let now = ime_now_ms();
     if wants_keyboard {
         HIDE_STREAK.store(0, Ordering::Relaxed);
-        if !SOFT_KEYBOARD_SHOWN.swap(true, Ordering::Relaxed) {
+        if !SOFT_KEYBOARD_SHOWN.load(Ordering::Relaxed) {
+            if now.saturating_sub(LAST_IME_HIDE_MS.load(Ordering::Relaxed)) < HIDE_TO_SHOW_COOLDOWN_MS {
+                return;
+            }
+            SOFT_KEYBOARD_SHOWN.store(true, Ordering::Relaxed);
+            LAST_IME_SHOW_MS.store(now, Ordering::Relaxed);
+            IME_DISMISSED_BY_SYSTEM.store(false, Ordering::Relaxed);
             show_soft_keyboard();
         }
     } else if SOFT_KEYBOARD_SHOWN.load(Ordering::Relaxed) {
+        if now.saturating_sub(LAST_IME_SHOW_MS.load(Ordering::Relaxed)) < SHOW_TO_HIDE_COOLDOWN_MS {
+            HIDE_STREAK.store(0, Ordering::Relaxed);
+            return;
+        }
         let streak = HIDE_STREAK.fetch_add(1, Ordering::Relaxed).saturating_add(1);
-        if streak >= 4 {
+        if streak >= 12 {
             HIDE_STREAK.store(0, Ordering::Relaxed);
             SOFT_KEYBOARD_SHOWN.store(false, Ordering::Relaxed);
+            LAST_IME_HIDE_MS.store(now, Ordering::Relaxed);
             hide_soft_keyboard();
         }
     } else {
@@ -634,7 +664,14 @@ pub extern "C" fn Java_org_auroraviewer_aurora_AuroraActivity_nativeOnWindowInse
     let new_ime = ime_bottom.max(0) as u32;
     let prev_ime = IME_BOTTOM_PX.swap(new_ime, Ordering::Relaxed);
     if prev_ime > 0 && new_ime == 0 {
-        SOFT_KEYBOARD_SHOWN.store(false, Ordering::Relaxed);
+        let now = ime_now_ms();
+        // Only treat this as a system/user dismissal if we are not mid-show
+        // animation; otherwise ignore transient 0-height inset callbacks.
+        if now.saturating_sub(LAST_IME_SHOW_MS.load(Ordering::Relaxed)) >= 600 {
+            SOFT_KEYBOARD_SHOWN.store(false, Ordering::Relaxed);
+            LAST_IME_HIDE_MS.store(now, Ordering::Relaxed);
+            IME_DISMISSED_BY_SYSTEM.store(true, Ordering::Relaxed);
+        }
     }
 }
 

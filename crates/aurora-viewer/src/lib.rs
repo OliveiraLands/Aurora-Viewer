@@ -1,3 +1,15 @@
+// Original copyright notices of the code this file ports or follows, from the
+// Second Life viewer and Firestorm sources (indra/):
+//   newview/llappviewer.cpp, newview/llappviewer.h, llrender/llgl.cpp,
+//   newview/llstartup.cpp, newview/llstartup.h
+//     Copyright (C) 2010-2026, Linden Research, Inc.
+//     originally LGPL 2.1 only
+// Firestorm's changes to these sources: Copyright (C) The Phoenix Firestorm
+// Project, Inc. Translated to Rust and modified by the Aurora Viewer
+// contributors from October 2026 on (dates in the Git history). LGPL 2.1 code
+// is distributed here under GPL-3.0-or-later.
+// See NOTICE.md.
+
 //! Aurora Viewer — a Second Life client in Rust (wgpu / Vulkan).
 
 mod agent;
@@ -14,6 +26,8 @@ mod avatar_align;
 mod avatar_studio;
 mod blender_live;
 pub mod brand;
+#[cfg(any(windows, target_os = "linux"))]
+mod dlss_install;
 // Bug report form, disabled for now: "Report a bug" (login screen, top bar,
 // crash window) opens GitHub's issue chooser in the browser instead
 // (`links::NEW_ISSUE`). Its code stays in the tree, out of the build
@@ -94,6 +108,7 @@ mod mac_window_menu;
 mod machine_id;
 mod media;
 mod mobile_vr;
+mod motion_blur;
 mod movement;
 mod natural_order;
 mod net_adapters;
@@ -142,6 +157,7 @@ mod wearable_editor;
 mod weather;
 #[cfg(any(windows, test))]
 mod wide_chars;
+mod window_display;
 mod window_hold;
 mod window_show;
 mod world;
@@ -403,6 +419,7 @@ fn run_viewer_inner(configure_event_loop: impl FnOnce(&mut winit::event_loop::Ev
     // the browsers stop with the app; their private profiles are removed
     // while the plugins let go of their files
     let restart_vr = app.requested_vr_restart();
+    let restart = app.requested_restart();
     app.leak_session_at_exit();
     drop(app);
     media::private_profile::finish(std::time::Duration::from_secs(8));
@@ -410,6 +427,8 @@ fn run_viewer_inner(configure_event_loop: impl FnOnce(&mut winit::event_loop::Ev
     result?;
     if let Some(mode) = restart_vr {
         app::restart_with_vr(mode);
+    } else if restart {
+        app::restart_plain();
     }
     Ok(())
 }

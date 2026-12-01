@@ -111,6 +111,8 @@ bug-github-expired = The authorisation code expired. Please connect again.
 
 bug-github-unauthorized = The GitHub authorisation expired or was revoked. Please connect again.
 
+ui-options-fsr-fg-help = AMD FidelityFX frame interpolation: up to twice as many frames on screen (with vertical synchronisation, the drawn frames settle at half the refresh rate). It adds about half a frame of delay, and fast motion or new particles can leave artefacts. Not used in VR or for photos.
+
 ui-options-favorites-access = Favourites access
 
 ui-options-favorites-access-help = Where the islands show your favourites: a button of the place island and its menu, a row under the islands, or a button of the dock and its grid.
@@ -151,6 +153,18 @@ ui-options-synchronizes-frames-with-the-monitor-refresh-rate-no-tearing = Synchr
 
 ui-options-blend-order-help = Standard sorts the transparent surfaces object by object, as the Legacy Viewer does: surfaces that cross or sit inside one another can show in the wrong order. Exact composes them in their true order at each pixel, whatever the object, for more GPU time and video memory. Its levels set how faint a layer must be to be mixed with its neighbours instead of placed one by one: Full places every layer, Fast costs the least. Stochastic estimates that order from 8 random samples per pixel averaged over the frames: close to Exact when still, with a faint grain and a softer image in motion; the only one of the two that also works with MSAA. Standard is used in place of Exact with MSAA
 
+ui-options-dlss-update-licence = sl-ngx was not updated: NVIDIA's DLSS licence changed since it was installed. Run { $script } to read it and update.
+
+ui-options-dlss-not-installed = NVIDIA's DLSS files are not installed yet. Install NVIDIA DLSS below downloads them from NVIDIA once you accept NVIDIA's licence, and DLSS starts after a restart. They go in { $folder }.
+
+ui-options-dlss-install-help = Downloads DLSS from NVIDIA and sets it up, after you accept NVIDIA's licence.
+
+ui-options-dlss-install-fetching = Getting NVIDIA's licence…
+
+ui-options-dlss-install-intro-windows = DLSS is made by NVIDIA and is not part of OLIViewer. The viewer downloads it from NVIDIA (about 58 MB) and sets it up. Please read and accept NVIDIA's licence first:
+
+ui-options-dlss-install-intro-linux = DLSS is made by NVIDIA and is not part of OLIViewer. The viewer downloads it from NVIDIA (about 118 MB) and builds its library with g++. Please read and accept NVIDIA's licence first:
+
 ui-options-colored-sky-ambient = Coloured sky ambient
 
 ui-options-colored-sky-ambient-help = Lights with the sky's ambient colour at full strength, as the first PBR viewers did, instead of a softened ambient that linear and HDR skies turn grey: warm or tinted skies colour the interiors again. Classic skies keep their colour either way and only get a little brighter. Differs from the Legacy Viewer
@@ -169,9 +183,9 @@ app-aurora-viewer-unable-to-initialize-vulkan = { "OliViewer: unable to initiali
 
 app-aurora-viewer-unable-to-initialize-metal = { "OliViewer: unable to initialise Metal: " }{ $e }
 
-demo-region-notecard-rules-text = Rules of the Aurora demo estate: build tidily, keep your scripts light, be kind to your neighbours.
+demo-region-notecard-rules-text = Rules of the OLIViewer demo estate: build tidily, keep your scripts light, be kind to your neighbours.
 
-demo-land-welcome-to-the-aurora-demo-estate-by-buying-land = { "Welcome to the Aurora Demo estate.\u000A\u000ABy buying land on this estate, you agree to the following rules:\u000A\u000A1. Builds must fit the estate's Nordic theme.\u000A2. No advertising boards visible from neighbouring parcels.\u000A3. Background sounds (radios, sound scripts) must stay within your parcel.\u000A4. Parcels left unused for 90 days may be reclaimed.\u000A\u000AThank you for keeping Aurora's plaza welcoming to everyone." }
+demo-land-welcome-to-the-aurora-demo-estate-by-buying-land = { "Welcome to the OLIViewer Demo estate.\u000A\u000ABy buying land on this estate, you agree to the following rules:\u000A\u000A1. Builds must fit the estate's Nordic theme.\u000A2. No advertising boards visible from neighbouring parcels.\u000A3. Background sounds (radios, sound scripts) must stay within your parcel.\u000A4. Parcels left unused for 90 days may be reclaimed.\u000A\u000AThank you for keeping OLIViewer's plaza welcoming to everyone." }
 
 color-picker-title = Colour picker
 
@@ -217,10 +231,6 @@ common-behavior = Behaviour
 
 app-login-canceled = Login cancelled.
 
-ui-options-favorite-emojis = Favourite emojis
-
-ui-options-favorite-emojis-hint = Right-click an emoji in the picker or the recent row to keep it: favourites come first in that row and have their own tab in the picker.
-
 ui-options-blocked-chat-greyed = Greyed
 
 ui-options-flash-conversations-button-hint = When a message arrives with the Conversations window closed, its button flashes softly in violet, then stays tinted until the window is opened. Minimised, the window's bar flashes instead, then stays tinted while messages wait unread.
@@ -262,7 +272,7 @@ uninstall-second-factor = Second-factor authorisation of { $user } ({ $grid }), 
 
 uninstall-crash-reports = GitHub authorisation of crash reports, in the credential store
 
-ui-options-toast-friends-seconds-aurora = For the Legacy Viewer's toasts (Preferences › Aurora › Notifications): Aurora's notification centre keeps its own timing
+ui-options-toast-friends-seconds-aurora = For the Legacy Viewer's toasts (Preferences › OLIViewer › Notifications): OLIViewer's notification centre keeps its own timing
 
 ui-options-ims-in-notification-center-hint = The toasts of messages also stay in the notification centre until their conversation is read. Off, as in the Legacy Viewer: the Conversations window keeps them.
 
@@ -574,7 +584,7 @@ ui-options-aurora-rez-effect-help = An object or avatar appearing while you watc
 
 ui-options-aurora-rez-effect-classic = Grey (Legacy)
 
-ui-options-aurora-ground-feet-help = Replace standard Legacy Viewer foot placement with Aurora's adaptation to slopes and individual steps. Foot lifts and high-priority poses keep control. When off, native standing, crouching and recovery animations use the standard behaviour. The two corrections never accumulate.
+ui-options-aurora-ground-feet-help = Replace standard Legacy Viewer foot placement with OLIViewer's adaptation to slopes and individual steps. Foot lifts and high-priority poses keep control. When off, native standing, crouching and recovery animations use the standard behaviour. The two corrections never accumulate.
 
 ui-options-aurora-animation-clock-experimental = Experimental: synchronised playback is still being validated on the grid for avatars and animesh. Legacy remains the default.
 
@@ -587,6 +597,8 @@ ui-options-plates-friend-tint-help = A light tint of the friends' colour (Name c
 ui-options-plate-shift-click-help = Independent action with Shift held on someone's plate. Alt and Ctrl + Shift keep their usual behaviour.
 
 ui-options-plate-ctrl-click-help = Independent action with Ctrl held on someone's plate. Alt and Ctrl + Shift keep their usual behaviour.
+
+ui-options-chat-logs-legacy-append-only = Both First Last.txt and first_last.txt are recognised. OLIViewer adds new lines to the existing files and never rewrites or renames them.
 
 ui-options-chat-logs-show-help = When a conversation opens, the end of its file is shown greyed above the new messages.
 
@@ -636,7 +648,7 @@ voice-show-self = Show my own voice visualiser
 
 movement-pass-cancelled = Passage cancelled.
 
-bridge-disabled = The Aurora bridge is turned off in Preferences › Aurora › Behaviour.
+bridge-disabled = The OLIViewer bridge is turned off in Preferences › OLIViewer › Behaviour.
 
 water-effects-absorption = Depth colour and underwater haze
 
@@ -644,9 +656,10 @@ import-collision-analyze = Analyse
 
 import-collision-analyzing = Analysing…
 
-poser-bridge-disabled = Requests go through the Aurora bridge, turned off in Preferences › Aurora › Behaviour.
+poser-bridge-disabled = Requests go through the OLIViewer bridge, turned off in Preferences › OLIViewer › Behaviour.
 
 poser-hint-position = metres, avatar axes · the chain follows
+poser-hint-position-only = metres, avatar axes · this joint only
 
 poser-hint-scale = factors · centre cube = uniform
 
@@ -697,6 +710,8 @@ build-layout-finish = Finish organising
 
 blender-shape-changed = The worn shape or its Modify rights changed. Transfer cancelled.
 
+ui-pay-terminal-cancelled = Payment cancelled
+
 blender-live-upload-materials = Includes base colours and textures. Upload PBR materials separately.
 
 blender-live-invalid-color = Empty surface or invalid material colour.
@@ -723,7 +738,7 @@ parcel-visibility-always-visible-help = These parcels remain visible while filte
 
 demo-parcel-visibility-pinned = Always-visible neighbour
 
-demo-parcel-visibility-long = Aurora Observatory and Northern Gardens — Visitor Centre and Exhibition Pavilion
+demo-parcel-visibility-long = OLIViewer Observatory and Northern Gardens — Visitor Centre and Exhibition Pavilion
 
 portal-help = Opens four metres ahead for two minutes, for you alone: nobody else sees it. Walk through to travel. If it appears too close, move away first, then return.
 
@@ -790,6 +805,12 @@ inventory-folder-color-none = Select a folder to colour it.
 import-folders-enable = Organise upload folders
 
 ui-weather-northern-lights-colours = Colours
+
+ui-weather-fog-follow-sky = Colour of the sky’s light
+
+ui-weather-fog-follow-sky-tip = The fog takes the colour of the sky’s light, as the haze does; off, it takes its own colour
+
+ui-weather-fog-colour-tip = The fog’s own colour
 
 wearable-favorites-all = All Favourites
 
