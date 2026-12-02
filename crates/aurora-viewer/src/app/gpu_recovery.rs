@@ -294,6 +294,13 @@ impl App {
             // NativeActivity owns a single ANativeWindow and a lost Vulkan
             // Backend leaves its surface un-dropped; creating a new surface on
             // the same ANativeWindow fails with ERROR_NATIVE_WINDOW_IN_USE_KHR.
+            // In Auto mode, persist OpenGL ES 3.0 so the next launch avoids the
+            // crashing Vulkan driver path (e.g. Mali-G615 bindless fault).
+            if crate::ui::mobile_prefs::switch_to_opengl_es_on_device_lost() {
+                log::warn!("Android Vulkan device lost in Auto mode; switched next launch to OpenGL ES compatibility renderer");
+                #[cfg(target_os = "android")]
+                crate::android::crashlytics_log("recover_from_gpu_loss: switched Auto -> OpenGlEs for next launch");
+            }
             return false;
         }
         let Some(started) = self.replace_renderer(event_loop, safe) else {

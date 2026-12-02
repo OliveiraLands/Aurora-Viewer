@@ -12,6 +12,20 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
+/// Preferred graphics backend on mobile (Android).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum MobileBackend {
+    /// Try Vulkan first; automatically switch to OpenGL ES 3.0 if Vulkan
+    /// fails to initialize or suffers a GPU device loss (e.g. Mali-G615).
+    #[default]
+    Auto,
+    /// Prefer Vulkan (falls back to OpenGL ES only if Vulkan cannot open).
+    Vulkan,
+    /// Start directly with the OpenGL ES 3.0 compatibility renderer for
+    /// maximum stability on devices with unstable Vulkan drivers.
+    OpenGlEs,
+}
+
 /// User-configurable mobile/touch ergonomics.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -28,6 +42,8 @@ pub struct MobilePrefs {
     pub haptics_enabled: bool,
     /// Allow dragging the virtual thumbstick strongly upward to lock Auto-Run.
     pub auto_run_enabled: bool,
+    /// Preferred Android graphics backend (Auto / Vulkan / OpenGL ES).
+    pub graphics_backend: MobileBackend,
 }
 
 impl Default for MobilePrefs {
@@ -39,6 +55,7 @@ impl Default for MobilePrefs {
             left_handed: false,
             haptics_enabled: true,
             auto_run_enabled: true,
+            graphics_backend: MobileBackend::Auto,
         }
     }
 }
@@ -90,6 +107,19 @@ pub fn set(prefs: MobilePrefs) {
         *guard = prefs;
     }
     save_to_disk(prefs);
+}
+
+/// When Android Vulkan suffers a `GPU device lost` while `graphics_backend` is
+/// `Auto`, switch to `OpenGlEs` and persist it so the next launch starts
+/// directly in stable OpenGL ES 3.0 mode instead of looping on device loss.
+pub fn switch_to_opengl_es_on_device_lost() -> bool {
+    let mut prefs = current();
+    if prefs.graphics_backend != MobileBackend::Auto {
+        return false;
+    }
+    prefs.graphics_backend = MobileBackend::OpenGlEs;
+    set(prefs);
+    true
 }
 
 /// Apply the aggressive mobile Vulkan Max-FPS graphics preset:
@@ -152,6 +182,32 @@ pub fn show_panel(ui: &mut egui::Ui, p: &Palette, settings: &mut Settings, setti
         ui.add_space(4.0);
         stepper_slider(ui, p, "Touch camera sensitivity", &mut prefs.camera_sensitivity, 0.3..=2.5, 0.1);
         stepper_slider(ui, p, "Virtual pad opacity", &mut prefs.pad_opacity, 0.3..=1.0, 0.05);
+
+        ui.add_space(6.0);
+        widgets::divider(ui, p);
+        ui.label(RichText::new("Mobile Graphics Backend").size(15.0).strong().color(p.ink));
+        ui.label(
+            RichText::new("Applies on next launch. Auto switches to OpenGL ES if Vulkan fails or loses the GPU.")
+                .size(12.5)
+                .color(p.muted),
+        );
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
+            for (mode, label) in [
+                (MobileBackend::Auto, "Auto"),
+                (MobileBackend::Vulkan, "Vulkan"),
+                (MobileBackend::OpenGlEs, "OpenGL ES"),
+            ] {
+                let kind = if prefs.graphics_backend == mode {
+                    widgets::ActionKind::Primary
+                } else {
+                    widgets::ActionKind::Flat
+                };
+                if widgets::action_button(ui, p, "cpu", label, kind, Vec2::new(0.0, 36.0)).clicked() {
+                    prefs.graphics_backend = mode;
+                }
+            }
+        });
 
         ui.add_space(6.0);
         widgets::divider(ui, p);
@@ -255,8 +311,10 @@ mod tests {
         let fixed = MobilePrefs {
             floating_pad: false,
             auto_run_enabled: false,
+            graphics_backend: MobileBackend::OpenGlEs,
             ..prefs
         };
+        assert_eq!(prefs.graphics_backend, MobileBackend::Auto);
         assert_eq!(fixed.pad_mode(), TouchPadMode::Fixed);
         let json = serde_json::to_string(&fixed).expect("serialize");
         let parsed: MobilePrefs = serde_json::from_str(&json).expect("deserialize");

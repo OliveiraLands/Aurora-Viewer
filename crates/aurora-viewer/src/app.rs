@@ -23914,6 +23914,26 @@ impl App {
         sync_auto_render_scale(&mut self.settings, window.scale_factor());
         #[cfg(target_os = "android")]
         {
+            if crate::ui::mobile_prefs::current().graphics_backend == crate::ui::mobile_prefs::MobileBackend::OpenGlEs {
+                crate::android::crashlytics_log("resume_startup: starting OpenGL ES compatibility renderer directly");
+                let size = window.inner_size();
+                if std::env::var_os("AURORA_NOVSYNC").is_some() {
+                    self.settings.vsync = false;
+                }
+                let created = Renderer::new_glow_fallback(window.clone(), size.width, size.height, self.settings.vsync);
+                match &created {
+                    Ok(renderer) => {
+                        crate::android::crashlytics_set_key("gpu_name", &renderer.info.name);
+                        crate::android::crashlytics_set_key("gpu_backend", &renderer.info.backend);
+                        crate::android::crashlytics_log("resume_startup: OpenGL ES renderer ready");
+                    }
+                    Err(error) => {
+                        crate::android::crashlytics_record_error(&format!("OpenGL ES init failed: {error}"));
+                    }
+                }
+                self.finish_renderer_startup(window, created, capture, event_loop);
+                return;
+            }
             let (rx, handle) = self.spawn_open_renderer(window.clone());
             self.pending_android_gfx = Some(PendingAndroidGfx {
                 window,

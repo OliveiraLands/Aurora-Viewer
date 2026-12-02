@@ -2758,7 +2758,12 @@ impl Scene {
         // (AURORA_TEXTURE_BC7=0: every texture stays RGBA8, to compare)
         let wanted = std::env::var("AURORA_TEXTURE_BC7").map_or(true, |v| v != "0");
         self.textures.bc7 = wanted && renderer.textures.bc7();
-        self.textures.etc2 = cfg!(target_os = "android") && wanted && !self.textures.bc7 && renderer.textures.etc2();
+        // Software ETC2 RGB encoding on Android ARM64 burns tens of seconds of
+        // CPU and triggers Mali-G615 `GPU device lost` when mixed with RGBA8
+        // pages in the bindless texture array. Keep RGBA8 by default on Android
+        // (opt-in via `AURORA_ANDROID_ETC2=1`).
+        let etc2_opt_in = std::env::var("AURORA_ANDROID_ETC2").is_ok_and(|v| v == "1");
+        self.textures.etc2 = cfg!(target_os = "android") && wanted && etc2_opt_in && !self.textures.bc7 && renderer.textures.etc2();
         // (AURORA_TEXTURE_BC7_CACHE=0: BC7 without its disk cache, every
         // texture decoded from its JPEG 2000 data as before)
         let cached = std::env::var("AURORA_TEXTURE_BC7_CACHE").map_or(true, |v| v != "0");

@@ -160,7 +160,8 @@ pub fn slot_capacity(forced: Option<&str>) -> u32 {
 /// Pages the table can hold, from the elements the device lets a shader
 /// bind in one array.
 fn page_capacity(bindable: u32, partial: bool) -> u32 {
-    if partial { bindable } else { bindable.min(UNPARTIAL_PAGES) }.clamp(1, MAX_PAGES)
+    let cap = if cfg!(target_os = "android") { 128 } else { MAX_PAGES };
+    if partial { bindable } else { bindable.min(UNPARTIAL_PAGES) }.clamp(1, cap)
 }
 /// Descriptors of the "textures" layout besides its pages: the sampler and
 /// locations storage buffer. A set holds the pages plus these.
@@ -1732,7 +1733,7 @@ impl TextureTable {
         let page_capacity = page_capacity(bindable, partial);
         let max_layers = limits
             .max_texture_array_layers
-            .clamp(1, if cfg!(target_os = "android") { 256 } else { MAX_LAYERS });
+            .clamp(1, if cfg!(target_os = "android") { 64 } else { MAX_LAYERS });
         // the ray-traced passes read the textures under their hits
         // (rt_shadows.rs)
         let stages = if device.features().contains(crate::rt_shadows::FEATURES) {
@@ -2012,6 +2013,12 @@ impl TextureTable {
     /// it already. False when it cannot (not started, or gone): the caller
     /// creates the page.
     fn ask_for_page(&mut self, key: PageKey) -> bool {
+        // On Android (Mali-G615 r44p1), create texture pages synchronously on
+        // the caller thread rather than concurrently from `page_thread` to
+        // avoid driver/allocator races while frames are in flight.
+        if cfg!(target_os = "android") {
+            return false;
+        }
         match self.requests.ask(key, Instant::now()) {
             Ask::Send => {
                 if self.worker.make(key, self.store.next_page_layers(key)) {
