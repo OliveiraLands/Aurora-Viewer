@@ -21,3 +21,7 @@ These rules apply to all work in this repository (OliveiraLands / OLIViewer) alo
 
 - Never drop OliViewer-specific implementations during an upstream merge (Android target and `lib.rs` entry point, OpenGL/GLES `glow_backend` compatibility renderer, mobile/touch UI layouts, branding, `README.md`, and mobile defaults/optimizations).
 - After resolving conflicts, run the UI branding check on `crates/aurora-i18n/locales/*.ftl`, verify `cargo check --workspace` and `cargo test -p aurora-i18n`, and do not commit unless explicitly requested by the user.
+
+## 3. Update `README.md` Before Committing & Pushing
+
+- Before every `git commit` / `git push`, review whether the changes introduce relevant user-facing features, backend capabilities, controls, or packaging updates, and update `README.md` accordingly in the same commit.

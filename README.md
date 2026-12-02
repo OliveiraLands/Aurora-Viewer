@@ -73,11 +73,12 @@ OliViewer adds a native mobile target (`packaging/android/`, `packaging/ios/`, `
 ### Touch-First UI & Ergonomics
 - **Collapsible Mobile HUD & Dock (`ui/mobile_hud.rs`):** Compact top bar (region pill, FPS badge, voice mic toggle, Cinema Mode collapse/restore) and a horizontally scrollable 44 dp bottom dock.
 - **Virtual Touch Controls (`ui/touch_pad.rs`, `touch.rs`):**
-  - Floating or fixed virtual thumbstick with walk/run zones and right-thumb jump/fly/down cluster.
+  - Floating or fixed virtual thumbstick with walk/run zones, proportional quadratic turning scaled by the configured sensitivity, and right-thumb jump/fly/down cluster.
+  - **Bluetooth Gamepad / VR Remote Support (Android):** Native JNI forwarding of Android `SOURCE_GAMEPAD`, `SOURCE_JOYSTICK`, and D-Pad axes/buttons (`AuroraActivity.java`, `android.rs`).
   - **Optional Auto-Run Gesture:** Configurable toggle in *Preferences › Mobile* (`Auto-Run gesture`) to enable or disable locking Auto-Run by dragging the thumbstick upward.
   - **Left-Handed Layout, Haptics, Sensitivity & Opacity:** All persisted separately in `mobile_settings.json` (`ui/mobile_prefs.rs`) so desktop settings stay untouched.
   - **UI Long-Press Right-Click:** Touch-friendly context menus, compact small-screen dialogs/bottom sheets, fallback close button, and IME-aware chat composer with Android window insets / display cutout support.
-- **Mobile VR (Android):** Cardboard / phone-in-headset stereoscopic mode (`mobile_vr.rs`) with Android sensor head tracking, recenter/exit controls, and a dedicated VR dock button.
+- **Mobile VR (Android):** Cardboard / phone-in-headset stereoscopic mode (`mobile_vr.rs`) with Android sensor head tracking, side-by-side stereo rendering on both **Vulkan** and **OpenGL ES 3.0+**, recenter/exit controls, and a dedicated VR dock button.
 
 ### Android Packaging, CI & Telemetry
 - **Target SDK 36 & Native Symbols:** R8 mapping and embedded native debug symbols for readable crash reports.
@@ -88,7 +89,7 @@ OliViewer adds a native mobile target (`packaging/android/`, `packaging/ios/`, `
 
 ## OpenGL & OpenGL ES Compatibility Backend
 
-Implemented in `crates/aurora-render/src/glow_backend/` (`context.rs`, `renderer.rs`, `scene.rs`) and `backend_choice.rs`:
+Implemented in `crates/aurora-render/src/glow_backend/` (`context.rs`, `renderer.rs`, `scene.rs`, `shaders.rs`, `targets.rs`) and `backend_choice.rs`:
 
 - **Desktop (Windows / Linux / macOS):** OpenGL 3.3+ Core via `glutin` + `glow` + `egui_glow`, selected automatically when no Vulkan/Metal adapter meets bindless requirements, or explicitly via `AURORA_BACKEND`:
   ```powershell
@@ -97,9 +98,13 @@ Implemented in `crates/aurora-render/src/glow_backend/` (`context.rs`, `renderer
   cargo run -p aurora-viewer
   ```
   Accepted values: `auto` (default), `vulkan` (`vk`), `metal` (`mtl`), and `gl` (`opengl`, `glow`).
-- **Android:** OpenGL ES 3.0 via EGL (`#version 300 es` shaders, explicit `RGB888` non-sRGB config preference) used automatically as a fallback when Vulkan initialization fails.
-- **Color & Material Parity:** Uses the **Khronos PBR Neutral** tone-mapper and exact piecewise `linear_to_srgb` curve (matching the Vulkan `post.wgsl` pipeline), linearizes `base_color` on non-PBR objects, and honors `FULLBRIGHT` and `ALPHA_MASK` flags for both world geometry and HUD attachments.
-- **Compatibility-Tier Scope:** Uses CPU-culled, non-bindless rendering without requiring `wgpu::Device` (omitting `wgpu`-only features such as shadow cascades, GTAO, SSR, OIT, and ray tracing).
+- **Android:** OpenGL ES 3.0 / 3.2 via EGL (`#version 300 es` shaders), selectable in *Preferences › Mobile* (`OpenGL ES`) or used automatically as a fallback when Vulkan fails or hits GPU device loss.
+- **Visual Parity Pipeline:**
+  - **Linear HDR & Post-Processing:** Offscreen `RGBA16F` scene FBO (with `RGBA8` fallback) + `DEPTH_COMPONENT24` depth texture, quarter-resolution glow & HDR bloom with separable Gaussian blur, and unified exposure, **Khronos PBR Neutral** / classic (`legacyGamma`) tonemapping, and single `linear_to_srgb` output.
+  - **Terrain & Water:** Dedicated 4-texture classic terrain splatting (`TERRAIN_RAMP`) and 4-layer triplanar PBR terrain (`terrain_pbr` / `terrain_mask`), plus depth-aware refractive & reflective water with shoreline fade, animated waves, Fresnel reflections, and GGX sun glint.
+  - **Materials, Lighting & Sky:** Full glTF PBR (albedo, normal, metallic-roughness/AO, emissive) and legacy materials (normal, specular, glossiness, environment), skinning, up to 16 local point lights per frame, orthographic sun shadow map with 4-tap PCF, full EEP atmospheric sky (animated clouds, sun/moon discs, procedural stars, underwater fog), and billboard/axis/ribbon particles.
+  - **Mobile VR Stereo:** Full side-by-side left/right eye rendering in OpenGL ES when Mobile VR is enabled.
+- **Compatibility-Tier Scope:** Uses CPU-culled, non-bindless rendering without requiring `wgpu::Device` (omitting `wgpu`-only features such as multi-cascade shadows, GTAO, SSR, OIT, and ray tracing).
 
 ---
 
