@@ -63,9 +63,9 @@ OliViewer adds a native mobile target (`packaging/android/`, `packaging/ios/`, `
   - Background Vulkan initialization (`SendRenderer`) off the Android event-loop thread to eliminate cold-start 5-second ANRs, with safe worker `join()` on `suspended` / `exiting` before `ANativeWindow` teardown.
   - Automatic display-matched render scale (`render_scale_auto`), `Preset::Low` default on new Android profiles, foreground focus restoration on resume (preventing false 15 FPS background throttling), and mobile-friendly rayon worker caps.
   - Per-pass GPU frame-split diagnostic (`android_frame_split`) is **off by default** so frames submit in a single batch without mid-frame `device.poll` stalls (can still be enabled for debugging via `adb shell setprop debug.aurora.split 1`).
-- **Automatic OpenGL ES 3.0 Fallback:**
-  - Vulkan remains the primary renderer on all supported mobile GPUs.
-  - On older Android Vulkan 1.1 drivers that lack descriptor indexing / bindless texture arrays (such as Samsung Galaxy S10 / Adreno 640), OliViewer automatically falls back to the **OpenGL ES 3.0 (`glow`)** compatibility backend on the event-loop thread instead of exiting at startup.
+- **OpenGL ES 3.0+ Default on Android (with Opt-In Vulkan):**
+  - Android starts directly on the high-parity **OpenGL ES 3.0 / 3.2 (`glow`)** renderer by default (including existing profiles set to `Auto`) for maximum stability across Mali, Adreno, and PowerVR mobile drivers.
+  - Users can opt into the **Vulkan** renderer in *Preferences › Mobile* (automatically falling back to OpenGL ES if Vulkan fails to initialize or suffers a GPU device loss).
 - **Mobile Vulkan Performance Presets (*Preferences › Mobile*):**
   - **Max FPS (Vulkan):** One-tap preset applying `Preset::Potato`, 50% render scale (4× fewer shaded pixels), Glow off, and VSync off for maximum mobile frame rate.
   - **Balanced (Low):** One-tap preset applying `Preset::Low`, automatic display-matched render scale, Glow off, and VSync on.

@@ -23917,8 +23917,8 @@ impl App {
         sync_auto_render_scale(&mut self.settings, window.scale_factor());
         #[cfg(target_os = "android")]
         {
-            if crate::ui::mobile_prefs::current().graphics_backend == crate::ui::mobile_prefs::MobileBackend::OpenGlEs {
-                crate::android::crashlytics_log("resume_startup: starting OpenGL ES compatibility renderer directly");
+            if crate::ui::mobile_prefs::current().graphics_backend != crate::ui::mobile_prefs::MobileBackend::Vulkan {
+                crate::android::crashlytics_log("resume_startup: starting OpenGL ES renderer directly");
                 let size = window.inner_size();
                 if std::env::var_os("AURORA_NOVSYNC").is_some() {
                     self.settings.vsync = false;
