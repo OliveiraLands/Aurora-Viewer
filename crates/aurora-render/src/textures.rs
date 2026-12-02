@@ -1992,6 +1992,9 @@ impl TextureTable {
     /// asked from it again a little later (`PageRequests::failed`); the
     /// uploads wait meanwhile, with their texels.
     pub fn prepare_page(&mut self, slot: u32, (format, width, height, levels): (TexelFormat, u32, u32, u32), queued: u32) -> bool {
+        if self.compat.is_some() {
+            return true;
+        }
         self.receive_pages();
         let key = PageKey::of_chain(format, width, height, levels);
         if self.store.holds(slot, key) || !self.store.has_page_room() {

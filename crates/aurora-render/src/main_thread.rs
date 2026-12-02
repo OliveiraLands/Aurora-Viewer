@@ -2153,6 +2153,8 @@ impl Renderer {
             let capture = self.capture_request && self.can_capture;
             let hover = self.hover_request.take();
             let picks = std::mem::take(&mut self.pick_requests);
+            let second_view = self.second_view.take();
+            let mobile_stereo = self.mobile_stereo;
             let (mut stats, hover_hit, pick_hits, captured) = glow.render_frame(
                 &params,
                 lists,
@@ -2163,6 +2165,8 @@ impl Renderer {
                 &picks,
                 ui,
                 capture,
+                mobile_stereo,
+                second_view,
             );
             if hover.is_some() {
                 self.hover_latest = hover_hit;

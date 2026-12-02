@@ -26,6 +26,8 @@ pub struct GlowInfo {
     pub vendor: String,
     pub version: String,
     pub max_texture_size: u32,
+    pub is_gles: bool,
+    pub has_color_buffer_float: bool,
 }
 
 /// Owns the `glutin` OpenGL context, window surface, and `glow::Context`.
@@ -99,8 +101,15 @@ impl GlowContext {
             let vendor = gl.get_parameter_string(glow::VENDOR);
             let version = gl.get_parameter_string(glow::VERSION);
             let max_tex = gl.get_parameter_i32(glow::MAX_TEXTURE_SIZE).max(1024) as u32;
+            let is_gles = cfg!(target_os = "android") || version.contains("OpenGL ES");
+            let exts = gl.supported_extensions();
+            let has_color_buffer_float = !is_gles
+                || exts.contains("GL_EXT_color_buffer_float")
+                || exts.contains("EXT_color_buffer_float")
+                || exts.contains("GL_EXT_color_buffer_half_float")
+                || exts.contains("EXT_color_buffer_half_float");
             log::info!(
-                "OpenGL probed: renderer='{renderer}', vendor='{vendor}', version='{version}', max_tex={max_tex}, color={:?}, srgb={}",
+                "OpenGL probed: renderer='{renderer}', vendor='{vendor}', version='{version}', max_tex={max_tex}, gles={is_gles}, hdr_fbo={has_color_buffer_float}, color={:?}, srgb={}",
                 config.color_buffer_type(),
                 config.srgb_capable(),
             );
@@ -109,6 +118,8 @@ impl GlowContext {
                 vendor,
                 version,
                 max_texture_size: max_tex,
+                is_gles,
+                has_color_buffer_float,
             }
         };
 

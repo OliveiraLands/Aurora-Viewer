@@ -33,7 +33,11 @@ impl GlowRenderer {
         W: wgpu::rwh::HasWindowHandle + wgpu::rwh::HasDisplayHandle + Send + Sync + 'static,
     {
         let context = GlowContext::new(&*window, width, height, vsync)?;
-        let scene = GlowScene::new(Arc::clone(&context.gl))?;
+        let scene = GlowScene::new(
+            Arc::clone(&context.gl),
+            context.info.is_gles,
+            context.info.has_color_buffer_float,
+        )?;
         let painter = egui_glow::Painter::new(Arc::clone(&context.gl), "", None, true)
             .map_err(|e| format!("failed to initialize egui_glow painter: {e}"))?;
         let keep_alive: Arc<dyn Any + Send + Sync> = window;
@@ -120,6 +124,8 @@ impl GlowRenderer {
         picks: &[(u64, u32, u32)],
         ui: Option<EguiFrame>,
         capture: bool,
+        mobile_stereo: bool,
+        second_view: Option<crate::second_view::SecondViewJob>,
     ) -> (RenderStats, Option<Vec3>, Vec<(u64, Option<Vec3>)>, Option<(u32, u32, Vec<u8>)>) {
         if let Err(e) = self.context.make_current() {
             log::error!("OpenGL make_current failed: {e}");
@@ -132,6 +138,11 @@ impl GlowRenderer {
         let clear = params.clear_color.to_array();
         // SAFETY: `context` is current on this thread.
         unsafe {
+            #[cfg(not(target_os = "android"))]
+            if !self.context.info.is_gles {
+                gl.disable(glow::FRAMEBUFFER_SRGB);
+            }
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
             gl.disable(glow::SCISSOR_TEST);
             gl.color_mask(true, true, true, true);
             gl.depth_mask(true);
@@ -158,6 +169,8 @@ impl GlowRenderer {
             skin_binds_dirty,
             hover,
             picks,
+            mobile_stereo,
+            second_view,
         );
         let mut stats = RenderStats {
             draws,

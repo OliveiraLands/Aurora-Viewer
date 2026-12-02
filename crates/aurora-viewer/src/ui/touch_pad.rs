@@ -20,10 +20,12 @@ use winit::event::TouchPhase;
 
 const STICK_OUTER_RADIUS: f32 = 58.0;
 const STICK_KNOB_RADIUS: f32 = 24.0;
-const STICK_DEADZONE: f32 = 0.16;
+const STICK_DEADZONE: f32 = 0.20;
+const STICK_TURN_DEADZONE: f32 = 0.24;
 const STICK_WALK_DEADZONE: f32 = 0.42;
 const STICK_TURN_CONE_RATIO: f32 = 0.95;
-const STICK_RUN_THRESHOLD: f32 = 0.82;
+const STICK_RUN_THRESHOLD: f32 = 0.88;
+const MAX_TOUCH_TURN_RAD_S: f32 = 1.65;
 const AUTO_RUN_PULL_RATIO: f32 = 1.28;
 const PRIMARY_BTN_SIZE: f32 = 54.0;
 const SECONDARY_BTN_SIZE: f32 = 46.0;
@@ -191,16 +193,17 @@ impl TouchPadState {
         let mag = (x * x + y * y).sqrt();
         // Horizontal drags within the turn cone only turn the avatar without
         // walking immediately; forward/back engages once pushed past the cone.
-        let in_turn_cone = x.abs() > STICK_DEADZONE && y.abs() < x.abs() * STICK_TURN_CONE_RATIO;
+        let in_turn_cone = x.abs() > STICK_TURN_DEADZONE && y.abs() < x.abs() * STICK_TURN_CONE_RATIO;
         if self.auto_run || (!in_turn_cone && y > STICK_WALK_DEADZONE) {
             input.forward = true;
         } else if !in_turn_cone && y < -STICK_WALK_DEADZONE {
             input.back = true;
         }
-        if x < -STICK_DEADZONE {
-            input.turn_left = true;
-        } else if x > STICK_DEADZONE {
-            input.turn_right = true;
+        if x.abs() > STICK_TURN_DEADZONE {
+            let norm = ((x.abs() - STICK_TURN_DEADZONE) / (1.0 - STICK_TURN_DEADZONE)).clamp(0.0, 1.0);
+            let sens = crate::ui::mobile_prefs::current().camera_sensitivity.clamp(0.2, 2.5);
+            let rate = norm * norm * MAX_TOUCH_TURN_RAD_S * sens;
+            input.joystick_yaw += if x < 0.0 { rate } else { -rate };
         }
         if self.auto_run || ((input.forward || input.back) && mag >= STICK_RUN_THRESHOLD) {
             input.run = true;
@@ -539,21 +542,20 @@ mod tests {
         assert!(pad.handle_touch(TouchPhase::Moved, 5, [94.0, 698.0], usable));
         let mut idle = MoveInput::default();
         pad.apply_to_move_input(&mut idle);
-        assert!(!idle.forward && !idle.back && !idle.turn_left && !idle.turn_right);
+        assert!(!idle.forward && !idle.back && idle.joystick_yaw == 0.0);
 
-        // Pulling right activates turn_right without walking.
+        // Pulling right produces negative proportional joystick_yaw without walking.
         assert!(pad.handle_touch(TouchPhase::Moved, 5, [130.0, 700.0], usable));
         let mut right = MoveInput::default();
         pad.apply_to_move_input(&mut right);
-        assert!(right.turn_right);
-        assert!(!right.turn_left);
+        assert!(right.joystick_yaw < 0.0);
         assert!(!right.forward);
 
         // Pulling right with slight upward angle stays turn-only (no immediate walk).
         assert!(pad.handle_touch(TouchPhase::Moved, 5, [130.0, 682.0], usable));
         let mut slight_diag = MoveInput::default();
         pad.apply_to_move_input(&mut slight_diag);
-        assert!(slight_diag.turn_right);
+        assert!(slight_diag.joystick_yaw < 0.0);
         assert!(!slight_diag.forward);
     }
 

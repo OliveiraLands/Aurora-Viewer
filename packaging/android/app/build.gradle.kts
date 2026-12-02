@@ -6,12 +6,6 @@ plugins {
     id("com.android.application")
 }
 
-val hasGoogleServices: Boolean = file("google-services.json").isFile
-if (hasGoogleServices) {
-    apply(plugin = "com.google.gms.google-services")
-    apply(plugin = "com.google.firebase.crashlytics")
-}
-
 // Optional downstream branding overrides from AURORA_BRAND_CONFIG or <repo>/brand.local.json
 val repoRoot: File = rootProject.projectDir.resolve("../..").canonicalFile
 val brandConfigEnv: String? = System.getenv("AURORA_BRAND_CONFIG")?.takeIf { it.isNotBlank() }
@@ -31,6 +25,14 @@ val brandMap: Map<String, Any?> = if (brandFile.isFile) {
 
 val brandAppName: String = (brandMap["app_name"] as? String)?.takeIf { it.isNotBlank() } ?: "Aurora Viewer"
 val brandPackage: String = (brandMap["android_package"] as? String)?.takeIf { it.isNotBlank() } ?: "org.auroraviewer.aurora"
+
+val hasGoogleServices: Boolean = file("google-services.json").takeIf { it.isFile }
+    ?.readText()
+    ?.contains("\"$brandPackage\"") == true
+if (hasGoogleServices) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
 
 @Suppress("UNCHECKED_CAST")
 val brandIcons: Map<String, Any?> = (brandMap["icons"] as? Map<String, Any?>) ?: emptyMap()

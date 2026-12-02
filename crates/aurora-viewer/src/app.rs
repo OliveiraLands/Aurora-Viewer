@@ -10514,6 +10514,7 @@ impl App {
             || i.strafe_right
             || i.turn_left
             || i.turn_right
+            || i.joystick_yaw != 0.0
             || i.up
             || i.down
             || self.joystick.motion.player_movement_input()
@@ -10527,9 +10528,11 @@ impl App {
             i.down,
             i.up || joystick_up,
         );
+        let touch_pad_yaw = i.joystick_yaw;
         self.joystick_avatar(&mut i);
         self.game_control_keyboard(&i);
         self.game_control_avatar(&mut i);
+        i.joystick_yaw += touch_pad_yaw;
         if self.avatar_studio.active && self.camera.free().is_none() {
             i = MoveInput::default();
         }

@@ -6,6 +6,8 @@
 pub mod context;
 pub mod renderer;
 pub mod scene;
+pub mod shaders;
+pub mod targets;
 
 pub use context::{GlowContext, GlowInfo, is_compiled_in};
 pub use renderer::GlowRenderer;
