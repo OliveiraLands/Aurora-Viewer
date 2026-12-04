@@ -29,6 +29,7 @@ use glam::Vec4;
 use glam::{Mat4, Vec3};
 use glow::HasContext;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI32, Ordering};
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -259,6 +260,10 @@ pub struct GlowScene {
     ibo: glow::Buffer,
     /// `glDrawElementsBaseVertex` exists (desktop GL 3.2+, OpenGL ES 3.2+).
     base_vertex_draws: bool,
+    /// Without base vertex draws: the first vertex the main VAO's attribute
+    /// pointers point at now, so consecutive draws of one mesh set them once.
+    /// Only `draw_mesh` moves them after `new`.
+    vao_base_vertex: AtomicI32,
     vertex_cap: usize,
     skin_cap: usize,
     index_cap: usize,
@@ -405,7 +410,8 @@ impl GlowScene {
     /// `first_index`, offset by `base_vertex`. Without base vertex draws the
     /// attribute pointers of the bound main VAO are moved to the mesh's first
     /// vertex instead: every indexed draw goes through here, so each one sets
-    /// the offsets it needs.
+    /// the offsets it needs (and skips them when the previous draw left them
+    /// on the same vertex).
     ///
     /// # Safety
     /// `self.gl` is current and `self.vao` is bound.
@@ -420,6 +426,10 @@ impl GlowScene {
                 return;
             }
             let base = base_vertex.max(0);
+            if self.vao_base_vertex.swap(base, Ordering::Relaxed) == base {
+                gl.draw_elements(glow::TRIANGLES, index_count as i32, glow::UNSIGNED_SHORT, offset);
+                return;
+            }
             let stride = std::mem::size_of::<Vertex>() as i32;
             let v = base * stride;
             gl.bind_buffer(glow::ARRAY_BUFFER, Some(self.vbo));
@@ -484,7 +494,11 @@ impl GlowScene {
             let base_vertex_draws = !version.is_embedded || (version.major, version.minor) >= (3, 2);
             log::info!(
                 "OpenGL indexed draws: {}",
-                if base_vertex_draws { "base vertex" } else { "attribute offsets (no base vertex before ES 3.2)" }
+                if base_vertex_draws {
+                    "base vertex"
+                } else {
+                    "attribute offsets (no base vertex before ES 3.2)"
+                }
             );
 
             // Main geometry VAO
@@ -666,6 +680,7 @@ impl GlowScene {
                 vbo,
                 skin_vbo,
                 base_vertex_draws,
+                vao_base_vertex: AtomicI32::new(0),
                 ibo,
                 vertex_cap: 0,
                 skin_cap: 0,
