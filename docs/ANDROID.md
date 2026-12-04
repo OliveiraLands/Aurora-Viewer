@@ -49,6 +49,40 @@ for phones and tablets and direct mobile VR.
    Then open `packaging/android/` in Android Studio (or run Gradle) to build
    and install the APK.
 
+## Continuous integration
+
+The Android workflow (`.github/workflows/android.yml`) checks the app on
+GitHub's Linux runners. A pull request runs it only when the change can
+matter on Android (`.github/actions/platform-needed`, platform `android`:
+Android or mobile code, a `cfg` naming Android or Unix, the renderer and its
+shaders, `packaging/android/`, a dependency or a build file); a push to
+`main` and a manual run (Actions › Android › Run workflow) always do.
+
+| Job | What it does |
+|---|---|
+| `clippy (Android)` | `cargo ndk -t arm64-v8a clippy --profile ci --workspace --all-targets -- -A dead-code`, then `scripts/android-clippy-check.py`: a warning not listed in `scripts/android-clippy-baseline.txt` fails the job (the Android build already had warnings when the job came; fixed ones leave the list) |
+| `build APK (Android)` | the Rust library (`--profile ci`, as in step 5 above), `libc++_shared.so`, then `gradlew assembleDebug`; the debug APK is kept a week as the run's `android-debug-apk` artifact, ready to `adb install` on a phone |
+| `smoke test (Android emulator)` | that APK on an Android 14 x86_64 emulator (ARM translation, SwiftShader OpenGL ES), through `scripts/android-smoke-test.sh` |
+
+The smoke test installs the APK with its permissions granted, starts it,
+waits for the `renderer ready` line in logcat, leaves it running for 45
+seconds without touching it, and fails on a Java
+crash, a native signal, a Rust panic, an ANR, a renderer that fails or never
+comes, or an app that is gone at the end. When the viewer reads
+`files/aurora-env.txt`, it runs the offline demo (`AURORA_DEMO=1`); otherwise
+it stops at the login screen. Nothing logs in. Its screenshots, the full
+logcat and the viewer's own lines are the run's `android-smoke-test`
+artifact. The same script runs against a local emulator or a phone:
+
+```bash
+bash scripts/android-smoke-test.sh packaging/android/app/build/outputs/apk/debug/app-debug.apk .scratch/smoke
+```
+
+The emulator's software GPU cannot reproduce a phone's driver (Mali, Adreno):
+the job catches a broken start, a missing native library or a renderer that
+cannot open, not a driver bug. Signed release builds stay in
+`codemagic.yaml`.
+
 ## Phased implementation plan
 
 ### P0 — Cross-compilation and APK packaging
