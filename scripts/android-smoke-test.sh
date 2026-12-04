@@ -57,6 +57,8 @@ if ! grep -q "arm64-v8a" "$out/device.txt"; then
 fi
 
 adb install -r -g "$apk" || fail "adb install failed"
+# the system's "Viewing full screen" hint would cover the app's screenshots
+adb shell settings put secure immersive_mode_confirmations confirmed || true
 
 mode="login screen"
 if grep -q "aurora-env.txt" crates/aurora-viewer/src/android.rs 2> /dev/null; then
@@ -93,10 +95,18 @@ while :; do
   sleep 5
 done
 
+# A freshly booted emulator often shows "Pixel Launcher isn't responding"
+# over the app (the launcher starved of processor time): a system dialog,
+# closed before each screenshot. The app's own ANR fails the run (crashed)
+screenshot() {
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
+  sleep 2
+  adb exec-out screencap -p > "$out/$1" || true
+}
 sleep "$run_after_ready"
-adb exec-out screencap -p > "$out/screen-1.png" || true
+screenshot screen-1.png
 sleep 15
-adb exec-out screencap -p > "$out/screen-2.png" || true
+screenshot screen-2.png
 
 if hit=$(crashed); then
   echo "$hit"
