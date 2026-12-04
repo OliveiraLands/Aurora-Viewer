@@ -1,0 +1,175 @@
+name: Android
+
+# The Android app (packaging/android, crates/aurora-viewer/src/android.rs)
+# is built by none of the desktop jobs: its Rust code is cross-compiled for
+# aarch64-linux-android with cargo-ndk, and its renderer starts on OpenGL ES
+# by default. Three jobs, on GitHub's Linux runners:
+#
+# - clippy (Android): the workspace linted for arm64-v8a, as the Linux and
+#   macOS jobs lint theirs (dead code is the Windows job's);
+# - build APK (Android): the Rust library and a debug APK with Gradle, kept
+#   as an artifact of the run for a week, to install on a phone;
+# - smoke test (Android emulator): that APK on an x86_64 emulator, whose ARM
+#   translation runs the arm64 library and whose software GPU (SwiftShader)
+#   draws OpenGL ES. scripts/android-smoke-test.sh says what it checks; a
+#   screenshot and the logcat are kept as an artifact. The emulator cannot
+#   reproduce a phone's GPU driver: it catches a crash at start, a renderer
+#   that cannot open, a missing native library, not a Mali or Adreno bug.
+#
+# A pull request or a queue entry runs them only when the change can matter
+# on Android (the platform-needed action: Android code, the renderer, a
+# shader, a dependency, the app's packaging…); a push to main always does.
+# The release build and its signing stay in codemagic.yaml.
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# a push to main is never cancelled: it writes the caches (see ci.yml)
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # the app's only ABI (packaging/android/app/build.gradle.kts) and its
+  # minimum API level
+  ANDROID_ABI: arm64-v8a
+  ANDROID_PLATFORM: '26'
+  CARGO_NDK_VERSION: 4.1.2
+
+jobs:
+  scope:
+    name: Android needed?
+    runs-on: ubuntu-latest
+    outputs:
+      needed: ${{ steps.scope.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      # a manual run (workflow_dispatch) has no change to look at: it
+      # always runs the jobs
+      - id: scope
+        if: github.event_name != 'workflow_dispatch'
+        uses: ./.github/actions/platform-needed
+        with:
+          platform: android
+
+  clippy:
+    name: clippy (Android)
+    needs: scope
+    if: needs.scope.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/android-rust
+      - uses: ./.github/actions/rust-cache
+        id: cache
+        with:
+          name: android-lint
+      - name: Clippy (warnings are errors)
+        run: cargo ndk -t "$ANDROID_ABI" --platform "$ANDROID_PLATFORM" clippy --profile ci --workspace --all-targets --locked -- -D warnings -A dead-code
+      - name: Save the Rust cache
+        if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+        # a cache that is not saved only slows the next run: never a red job
+        timeout-minutes: 10
+        continue-on-error: true
+        uses: ./.github/actions/rust-cache/save
+        with:
+          key: ${{ steps.cache.outputs.key }}
+
+  apk:
+    name: build APK (Android)
+    needs: scope
+    if: needs.scope.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/android-rust
+      - uses: ./.github/actions/rust-cache
+        id: cache
+        with:
+          name: android-apk
+      # the "ci" profile (Cargo.toml), as docs/ANDROID.md builds it: the
+      # workspace unoptimised, its dependencies a little. Slower on the
+      # phone than a release build, which only Codemagic makes
+      - name: Rust library
+        run: cargo ndk -t "$ANDROID_ABI" --platform "$ANDROID_PLATFORM" -o packaging/android/app/src/main/jniLibs build --lib -p aurora-viewer --profile ci --locked
+      # meshopt and other C++ dependencies link to the shared C++ runtime
+      - name: C++ runtime
+        run: |
+          libcxx="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+          cp "$libcxx" "packaging/android/app/src/main/jniLibs/$ANDROID_ABI/"
+          ls -l "packaging/android/app/src/main/jniLibs/$ANDROID_ABI/"
+      - name: Save the Rust cache
+        if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        continue-on-error: true
+        uses: ./.github/actions/rust-cache/save
+        with:
+          key: ${{ steps.cache.outputs.key }}
+      # Gradle 9 runs on Java 17 or later: the runner's 21
+      - name: Java
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      # caches Gradle's distribution and dependencies, written from main only
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Debug APK
+        run: |
+          chmod +x packaging/android/gradlew
+          ./packaging/android/gradlew -p packaging/android assembleDebug --no-daemon
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-debug-apk
+          path: packaging/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  emulator:
+    name: smoke test (Android emulator)
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # the smoke script and the source it reads to choose the demo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-debug-apk
+          path: ${{ runner.temp }}/apk
+      # the emulator needs KVM, which GitHub's Linux runners have but do not
+      # open to the runner's user
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # Android 14, Google APIs x86_64: the image translates arm64 code. The
+      # app needs a few GB of memory; SwiftShader gives OpenGL ES 3.0 / 3.1
+      - name: Smoke test
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 6144M
+          disk-size: 8G
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          disable-animations: true
+          script: bash scripts/android-smoke-test.sh "$(ls ${{ runner.temp }}/apk/*.apk | head -n 1)" "${{ runner.temp }}/smoke"
+      - name: Screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-smoke-test
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: warn
+          retention-days: 14

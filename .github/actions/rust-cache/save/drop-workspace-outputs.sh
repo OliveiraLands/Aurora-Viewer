@@ -5,7 +5,8 @@
 # than the cached outputs, so Cargo finds every one of them stale, even the
 # crates a change did not touch. Kept, they only make the cache larger.
 #
-# Cargo's build folder, under each target/<profile>/:
+# Cargo's build folder, under each target/<profile>/ (and, for a cross build
+# such as Android's, target/<triple>/<profile>/):
 # - since Rust 1.100: build/<package>/<hash>/ (fingerprint/, out/, run/), one
 #   folder per package for all of its units: library, tests, examples, build
 #   script and its run;
@@ -33,7 +34,7 @@ targets=$(jq -r '.packages[].targets[].name' <<< "$meta" | tr -d '\r' | tr '-' '
 stamp "dropping the workspace's outputs"
 # package folders found and removed, in both layouts
 found=0
-for profile in target/*/; do
+for profile in target/*/ target/*-*-*/*/; do
   [ -d "${profile}build" ] || [ -d "${profile}.fingerprint" ] || continue
   stamp "profile $profile"
   find "$profile" -maxdepth 1 -type f -delete
