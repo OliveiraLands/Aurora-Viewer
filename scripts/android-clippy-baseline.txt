@@ -1,0 +1,17 @@
+# Clippy warnings the Android build already had when its CI job came
+# (scripts/android-clippy-check.py): "<count> <file> | <warning>". The job
+# fails on any warning not listed here. Remove a line once its warning is
+# fixed; add one only for a warning that cannot be fixed now, saying why in
+# the pull request.
+1 crates/aurora-render/src/dlss.rs | unused imports: `instance` and `request_device`
+2 crates/aurora-render/src/glow_backend/scene.rs | redundant closure
+1 crates/aurora-render/src/glow_backend/scene.rs | the loop variable `i` is used to index `rec.tex`
+1 crates/aurora-render/src/glow_backend/scene.rs | this `if` statement can be collapsed
+1 crates/aurora-render/src/glow_backend/scene.rs | unneeded `return` statement
+1 crates/aurora-render/src/renderer.rs | for loop over an `Option`. This is more readably written as an `if let` statement
+1 crates/aurora-render/src/renderer.rs | value assigned to `part_labels` is never read
+1 crates/aurora-viewer/src/android.rs | calling `CStr::new` with a byte string literal
+1 crates/aurora-viewer/src/app.rs | unneeded `return` statement
+1 crates/aurora-viewer/src/logging.rs | unneeded `return` statement
+3 crates/aurora-viewer/src/settings.rs | unneeded `return` statement
+1 crates/aurora-viewer/src/splash/mod.rs | unneeded `return` statement

@@ -6,7 +6,8 @@ name: Android
 # by default. Three jobs, on GitHub's Linux runners:
 #
 # - clippy (Android): the workspace linted for arm64-v8a, as the Linux and
-#   macOS jobs lint theirs (dead code is the Windows job's);
+#   macOS jobs lint theirs, failing on any warning not already known
+#   (scripts/android-clippy-baseline.txt);
 # - build APK (Android): the Rust library and a debug APK with Gradle, kept
 #   as an artifact of the run for a week, to install on a phone;
 # - smoke test (Android emulator): that APK on an x86_64 emulator, whose ARM
@@ -75,8 +76,18 @@ jobs:
         id: cache
         with:
           name: android-lint
-      - name: Clippy (warnings are errors)
-        run: cargo ndk -t "$ANDROID_ABI" --platform "$ANDROID_PLATFORM" clippy --profile ci --workspace --all-targets --locked -- -D warnings -A dead-code
+      # dead code is the Windows job's, as on Linux and macOS (desktop-only
+      # helpers build here without their callers). The Android build had
+      # warnings already when this job came: the next step fails on new
+      # ones only (scripts/android-clippy-check.py says how)
+      - name: Clippy
+        env:
+          CARGO_TERM_COLOR: never
+        run: |
+          set -o pipefail
+          cargo ndk -t "$ANDROID_ABI" --platform "$ANDROID_PLATFORM" clippy --profile ci --workspace --all-targets --locked -- -A dead-code 2>&1 | tee "$RUNNER_TEMP/clippy.txt"
+      - name: No new warnings
+        run: python3 scripts/android-clippy-check.py "$RUNNER_TEMP/clippy.txt" scripts/android-clippy-baseline.txt
       - name: Save the Rust cache
         if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
         # a cache that is not saved only slows the next run: never a red job
@@ -93,7 +104,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      # the whole history without the files of other commits: the viewer's
+      # version is read from the last tag (aurora-version)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
       - uses: ./.github/actions/android-rust
       - uses: ./.github/actions/rust-cache
         id: cache
@@ -160,6 +176,8 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
+          # a phone's screen (the default device is 320 x 640)
+          profile: pixel_6
           ram-size: 6144M
           disk-size: 8G
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect

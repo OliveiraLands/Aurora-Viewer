@@ -7,9 +7,9 @@
 #
 # Installs the APK (runtime permissions granted, so the microphone request
 # does not hold the first start), starts it, and waits for the renderer to be
-# ready. Then it leaves the app running, takes a screenshot, taps the middle
-# of the screen (the startup overlay of some versions waits for a tap) and
-# takes another. It fails on a crash, a Rust panic, an ANR, a renderer that
+# ready. Then it leaves the app running and takes a screenshot, and another
+# 15 seconds later; it never touches the screen (a tap could press a button
+# of the first-start dialogs, such as the media download). It fails on a crash, a Rust panic, an ANR, a renderer that
 # fails or never comes, or an app that is no longer running at the end.
 #
 # When the viewer reads AURORA_* variables from files/aurora-env.txt, the run
@@ -95,12 +95,6 @@ done
 
 sleep "$run_after_ready"
 adb exec-out screencap -p > "$out/screen-1.png" || true
-# the middle of the screen, from "Physical size: 1080x2400"
-size=$(adb shell wm size | tr -d '\r' | awk -F'[ x]' '/size/ { w = $(NF - 1); h = $NF } END { print w, h }')
-read -r width height <<< "$size"
-if [ -n "${width:-}" ] && [ -n "${height:-}" ]; then
-  adb shell input tap $((width / 2)) $((height / 2)) || true
-fi
 sleep 15
 adb exec-out screencap -p > "$out/screen-2.png" || true
 

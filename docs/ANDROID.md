@@ -60,13 +60,13 @@ shaders, `packaging/android/`, a dependency or a build file); a push to
 
 | Job | What it does |
 |---|---|
-| `clippy (Android)` | `cargo ndk -t arm64-v8a clippy --profile ci --workspace --all-targets -- -D warnings -A dead-code`, the same rule as the Linux and macOS jobs |
+| `clippy (Android)` | `cargo ndk -t arm64-v8a clippy --profile ci --workspace --all-targets -- -A dead-code`, then `scripts/android-clippy-check.py`: a warning not listed in `scripts/android-clippy-baseline.txt` fails the job (the Android build already had warnings when the job came; fixed ones leave the list) |
 | `build APK (Android)` | the Rust library (`--profile ci`, as in step 5 above), `libc++_shared.so`, then `gradlew assembleDebug`; the debug APK is kept a week as the run's `android-debug-apk` artifact, ready to `adb install` on a phone |
 | `smoke test (Android emulator)` | that APK on an Android 14 x86_64 emulator (ARM translation, SwiftShader OpenGL ES), through `scripts/android-smoke-test.sh` |
 
 The smoke test installs the APK with its permissions granted, starts it,
 waits for the `renderer ready` line in logcat, leaves it running for 45
-seconds (with one tap in the middle of the screen) and fails on a Java
+seconds without touching it, and fails on a Java
 crash, a native signal, a Rust panic, an ANR, a renderer that fails or never
 comes, or an app that is gone at the end. When the viewer reads
 `files/aurora-env.txt`, it runs the offline demo (`AURORA_DEMO=1`); otherwise
