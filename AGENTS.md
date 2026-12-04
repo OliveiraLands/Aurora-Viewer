@@ -1341,11 +1341,13 @@ pull request here). They follow section 11: its `## Review` heading, its
 
 ### Every pull request
 - Review the whole diff with the code it calls and the code that calls it.
-  Report every finding you are confident of, P0 to P3 (P0 crash, data loss,
-  security or permission hole, broken build; P1 wrong behaviour or
-  regression; P2 performance, robustness, missing tests or docs; P3
-  clarity), each with file and line, the scenario that goes wrong and the
-  fix. Do not walk through the diff line by line when nothing is wrong.
+  Report every finding you are confident of, P0 to P3, in GitHub reviews
+  too (P0 crash, data loss, security or permission hole, broken build; P1
+  wrong behaviour or regression; P2 performance, robustness, missing tests
+  or docs; P3 clarity), each with file and line, the scenario that goes
+  wrong and the fix. Do not walk through the diff line by line.
+- Keep a clean review short: the verdict, the table and "No findings". A
+  review with findings takes the room it needs.
 - Close with what was checked and what could not be (grid-only behaviour,
   real Android GPUs, macOS), and the verdict.
 - Problems in lines the pull request did not touch are listed apart as
@@ -1358,7 +1360,10 @@ pull request here). They follow section 11: its `## Review` heading, its
   falls back to OpenGL ES when it cannot open or loses the device, and the
   desktop keeps Vulkan/Metal with the OpenGL 3.3 compatibility backend.
 - Flag a GL call or GLSL feature newer than OpenGL ES 3.0 used without a
-  check and a fallback, Vulkan features used without checking the adapter,
-  and Android-only code that changes the desktop without `cfg`.
-- Android lifecycle: no work on a lost window after suspend, threads
-  joined before exit, JNI references released.
+  version check and a fallback, Vulkan features used without checking the
+  adapter, and Android-only code that changes the desktop without `cfg`.
+- Android lifecycle: when the app goes to the background, the screen turns
+  off or the user leaves, nothing keeps drawing on the window Android took
+  away, threads stop before exit, and JNI references are released.
+- Do not ask for support beyond the README's targets; suggest it as an
+  optional follow-up at most.
