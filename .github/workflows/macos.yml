@@ -48,6 +48,10 @@ env:
 jobs:
   scope:
     name: macOS needed?
+    # OliViewer: the macOS jobs run only when the repository variable
+    # OLIVIEWER_DESKTOP_CI is 'true', like the Windows ones (ci.yml); every
+    # job below needs this one, so all of them are skipped without it
+    if: vars.OLIVIEWER_DESKTOP_CI == 'true'
     runs-on: ubuntu-latest
     outputs:
       needed: ${{ steps.scope.outputs.needed }}
@@ -76,7 +80,7 @@ jobs:
     # and rustc (a dependency or the toolchain changed), the rest job stays
     # on GitHub's runner and writes it, and the Mac takes the interface one.
     name: pick the macOS runners
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && vars.OLIVIEWER_DESKTOP_CI == 'true'
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -276,7 +280,7 @@ jobs:
     # to run passed (both are skipped when the change does not need macOS,
     # the interface one on a pull request), red otherwise.
     name: clippy, tests, demo (macOS)
-    if: always()
+    if: always() && vars.OLIVIEWER_DESKTOP_CI == 'true'
     needs: [scope, macos, macos-interface]
     runs-on: ubuntu-latest
     steps:
