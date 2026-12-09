@@ -181,6 +181,7 @@ impl MobileHudState {
                                 self.menu_open = true;
                                 self.menu_path.clear();
                                 self.menu_query.clear();
+                                ctx.request_repaint();
                             }
                         }
                         let region_label = if info.region_name.is_empty() {
@@ -530,54 +531,79 @@ impl MobileHudState {
                     .corner_radius(CornerRadius::same(14))
                     .inner_margin(egui::Margin::same(10));
                 frame.show(ui, |ui| {
-                    ui.set_width((drawer_rect.width() - 20.0).max(200.0));
-                    ui.set_max_height((drawer_rect.height() - 20.0).max(140.0));
+                    let inner_w = (drawer_rect.width() - 20.0).max(200.0);
+                    let inner_h = (drawer_rect.height() - 20.0).max(160.0);
+                    ui.set_width(inner_w);
+                    ui.set_max_height(inner_h);
 
-                    // Header: brand title or submenu back button + close button.
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        if let Some((_, current_title)) = self.menu_path.last().cloned() {
-                            if header_icon_button(ui, p, "chevron-left", 36.0)
-                                .on_hover_text(aurora_i18n::tr!("common-back"))
-                                .clicked()
-                            {
-                                crate::touch::trigger_haptic(crate::touch::HapticKind::Tap);
-                                self.menu_path.pop();
+                    // Header: fixed compact height so right-aligned controls never expand vertically.
+                    let header_h = 36.0;
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(inner_w, header_h),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            if let Some((_, current_title)) = self.menu_path.last().cloned() {
+                                if header_icon_button(ui, p, "chevron-left", header_h)
+                                    .on_hover_text(aurora_i18n::tr!("common-back"))
+                                    .clicked()
+                                {
+                                    crate::touch::trigger_haptic(crate::touch::HapticKind::Tap);
+                                    self.menu_path.pop();
+                                }
+                                let title_w = (inner_w - header_h * 2.0 - 16.0).max(60.0);
+                                let (title_rect, _) = ui.allocate_exact_size(Vec2::new(title_w, header_h), Sense::hover());
+                                widgets::paint_elided(
+                                    ui,
+                                    &current_title,
+                                    Pos2::new(title_rect.left(), title_rect.center().y),
+                                    title_w,
+                                    FontId::proportional(15.0),
+                                    p.ink,
+                                );
+                            } else {
+                                let (logo_rect, _) = ui.allocate_exact_size(Vec2::new(24.0, header_h), Sense::hover());
+                                paint_menu_icon(ui, info.icons, "wolf", logo_rect.center(), 20.0, p.violet_light, "menu-2");
+                                let title_w = (inner_w - 24.0 - header_h - 16.0).max(60.0);
+                                let (title_rect, _) = ui.allocate_exact_size(Vec2::new(title_w, header_h), Sense::hover());
+                                widgets::paint_elided(
+                                    ui,
+                                    aurora_i18n::tr!("ui-bars-aurora-menu"),
+                                    Pos2::new(title_rect.left(), title_rect.center().y),
+                                    title_w,
+                                    FontId::proportional(15.0),
+                                    p.ink,
+                                );
                             }
-                            ui.add(
-                                egui::Label::new(RichText::new(current_title).size(15.0).strong().color(p.ink)).truncate(),
-                            );
-                        } else {
-                            let (logo_rect, _) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::hover());
-                            paint_menu_icon(ui, info.icons, "wolf", logo_rect.center(), 20.0, p.violet_light, "menu-2");
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(aurora_i18n::tr!("ui-bars-aurora-menu"))
-                                        .size(15.0)
-                                        .strong()
-                                        .color(p.ink),
-                                )
-                                .truncate(),
-                            );
-                        }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if header_icon_button(ui, p, "x", 36.0)
-                                .on_hover_text(aurora_i18n::tr!("common-close"))
-                                .clicked()
-                            {
-                                close_now = true;
-                            }
-                        });
-                    });
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if header_icon_button(ui, p, "x", header_h)
+                                    .on_hover_text(aurora_i18n::tr!("common-close"))
+                                    .clicked()
+                                {
+                                    close_now = true;
+                                }
+                            });
+                        },
+                    );
 
                     ui.add_space(6.0);
-                    let search_w = ui.available_width();
-                    widgets::clearable_search_box(ui, p, &mut self.menu_query, aurora_i18n::tr!("common-search"), search_w);
+                    // Search bar: constrained to a fixed single-line height (36 dp) so
+                    // egui's internal left_to_right(Center) never stretches vertically.
+                    let search_h = 36.0;
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(inner_w, search_h),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.set_min_height(search_h);
+                            ui.set_max_height(search_h);
+                            widgets::clearable_search_box(ui, p, &mut self.menu_query, aurora_i18n::tr!("common-search"), inner_w);
+                        },
+                    );
                     ui.add_space(6.0);
                     widgets::divider(ui, p);
                     ui.add_space(4.0);
 
-                    let list_h = ui.available_height().max(80.0);
+                    let list_h = (inner_h - header_h - search_h - 28.0).max(80.0);
                     egui::ScrollArea::vertical()
                         .id_salt("mobile_main_menu_scroll")
                         .max_height(list_h)

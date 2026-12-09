@@ -73,16 +73,18 @@ workflows:
           storeFile=$CM_KEYSTORE_PATH
           EOF
           fi
-      - name: Build signed Android App Bundle (.aab) and APK
+      - name: Build signed Android App Bundle (.aab) and APKs (Play + FOSS)
         script: |
           chmod +x packaging/android/gradlew
-          ./packaging/android/gradlew -p packaging/android bundleRelease assembleRelease
+          ./packaging/android/gradlew -p packaging/android bundlePlayRelease assemblePlayRelease
           if [ -f packaging/android/app/google-services.json ]; then
-            ./packaging/android/gradlew -p packaging/android uploadCrashlyticsSymbolFileRelease
+            ./packaging/android/gradlew -p packaging/android uploadCrashlyticsSymbolFilePlayRelease
           fi
+          ./packaging/android/gradlew -p packaging/android assembleFossRelease -Pfoss=true
     artifacts:
-      - packaging/android/app/build/outputs/bundle/release/*.aab
-      - packaging/android/app/build/outputs/apk/release/*.apk
+      - packaging/android/app/build/outputs/bundle/playRelease/*.aab
+      - packaging/android/app/build/outputs/apk/play/release/*.apk
+      - packaging/android/app/build/outputs/apk/foss/release/*.apk
     publishing:
       google_play:
         credentials: $GCP_SERVICE_ACCOUNT_KEY

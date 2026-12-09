@@ -111,9 +111,20 @@ impl Pack {
     }
 }
 
+/// Whether a pre-built SLPlugin / CEF / LibVLC / GStreamer media plugins pack
+/// exists for this target platform. Mobile platforms (Android, iOS) do not
+/// support desktop `SLPlugin` subprocesses or downloading native binaries at
+/// runtime.
+pub const fn supported() -> bool {
+    cfg!(any(target_os = "windows", target_os = "linux", target_os = "macos"))
+}
+
 /// The folder that holds `llplugin\`, when this pack is installed under `root`.
 /// From then on this viewer holds the pack in use until it exits.
 pub fn installed(root: &Path, pack: &Pack) -> Option<PathBuf> {
+    if !supported() {
+        return None;
+    }
     let held = holds(root, pack.version);
     // locked before the check: a pack being replaced is never found half-way
     if !hold(root, pack.version) {
@@ -268,6 +279,9 @@ pub async fn install(
     cancel: &Cancel,
     progress: impl Fn(Progress) + Send + Sync + 'static,
 ) -> std::result::Result<PathBuf, Failure> {
+    if !supported() {
+        return Err(Failure::Unsupported);
+    }
     cancel.check().map_err(|_| Failure::Network)?;
     let sha256 = parse_sha256(pack.sha256).map_err(|e| failure(Failure::Unsupported, e))?;
     fs::create_dir_all(root).map_err(|e| failure(Failure::Filesystem, e.into()))?;

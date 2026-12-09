@@ -81,8 +81,9 @@ OliViewer adds a native mobile target (`packaging/android/`, `packaging/ios/`, `
 
 ### Android Packaging, CI & Telemetry
 - **Target SDK 36 & Native Symbols:** R8 mapping and embedded native debug symbols for readable crash reports.
-- **Optional Firebase Crashlytics:** Activated only when `google-services.json` is provided at build time; logs lifecycle breadcrumbs and GPU/device metadata.
-- **Codemagic CI (`codemagic.yaml`):** Automated signed Android AAB/APK (with Rust/Gradle caching and Play Store internal track upload) and iOS IPA builds.
+- **FOSS / F-Droid & Alternative Stores Flavor (`foss`):** Dedicated Gradle product flavor (`assembleFossRelease -Pfoss=true`) with zero Google/Firebase plugins or libraries (even when `google-services.json` is present locally) and `dependenciesInfo` disabled for F-Droid compliance.
+- **Google Play Flavor (`play`) & Optional Firebase Crashlytics:** Activated only in the `play` flavor when `google-services.json` is provided at build time; logs lifecycle breadcrumbs and GPU/device metadata.
+- **Codemagic CI (`codemagic.yaml`):** Automated signed Android AAB/APK (`play` + `foss` flavors, with Rust/Gradle caching and Play Store internal track upload) and iOS IPA builds.
 
 ---
 
@@ -143,8 +144,12 @@ cargo ndk -t arm64-v8a --platform 26 -o packaging/android/app/src/main/jniLibs b
 # 2. Copy libc++_shared.so from your Android NDK into packaging/android/app/src/main/jniLibs/arm64-v8a/
 
 # 3. Assemble APK with Gradle and install via USB ADB
-.\packaging\android\gradlew.bat -p packaging/android assembleDebug --no-daemon
-adb install -r packaging\android\app\build\outputs\apk\debug\app-debug.apk
+#    - Google Play flavor (optional Firebase Crashlytics when google-services.json is present):
+.\packaging\android\gradlew.bat -p packaging/android assemblePlayDebug --no-daemon
+adb install -r packaging\android\app\build\outputs\apk\play\debug\app-play-debug.apk
+
+#    - FOSS / F-Droid / alternative stores flavor (zero Google/Firebase plugins or libraries, no Play metadata):
+.\packaging\android\gradlew.bat -p packaging/android assembleFossRelease -Pfoss=true --no-daemon
 ```
 
 ### iOS

@@ -1,4 +1,4 @@
-## Brazilian Portuguese catalogue for OliViewer.
+## Brazilian Portuguese catalogue for Aurora Viewer.
 ## Based on the community translation by wolfosbournesl in Aurora-Viewer/Aurora-Viewer#1634.
 
 language-name = Português (Brasil)
@@ -1694,7 +1694,7 @@ notecard-markdown-help-code = Use um bloco ```lsl para as cores do editor de scr
 notecard-markdown-help-intro = Os botões editam a fonte e a visualização segue suas alterações. Clique novamente para remover um estilo, título, lista ou citação. Ctrl+Z desfaz, Ctrl+Y refaz.
 notecard-markdown-help-extra = Títulos: # a ######. Separe os parágrafos com uma linha em branco. Para tabelas, separe as colunas com | e adicione uma linha de cabeçalho como | --- | --- |. As imagens mostram seu texto alternativo; HTML permanece texto. Os anexos são preservados ao salvar (Ctrl+S).
 notecard-markdown-demo =
-    # Boas-vindas ao OLIViewer
+    # Boas-vindas ao Aurora
     Um notecard com **negrito**, *itálico*, ~~tachado~~ e `code`.
 
     ## Suas notas
@@ -1784,15 +1784,15 @@ script-experiences-unavailable = Não foi possível carregar suas experiências.
 script-experience-demo = Experiência de demonstração
 script-disconnected = Conexão perdida. O código não salvo foi preservado. Você pode copiá-lo agora ou recuperá-lo no próximo login.
 script-recovery-title = Recuperação de scripts
-script-recovery-intro = O OliViewer encontrou scripts com alterações ainda não salvas, possivelmente após uma falha ou perda da conexão. Os scripts recuperados vão para Achados e perdidos no inventário.
+script-recovery-intro = O OLIViewer encontrou scripts com alterações ainda não salvas, possivelmente após uma falha ou perda da conexão. Os scripts recuperados vão para Achados e perdidos no inventário.
 script-recovery-recover = Recuperar
 script-recovery-unknown = (Script desconhecido)
 script-recovery-no-folder = A pasta Achados e perdidos ainda está carregando. Tente novamente em instantes.
 script-recovery-failed = Não foi possível recuperar { $name }: { $reason } A cópia fica guardada para o próximo login.
 script-recovery-demo-name = Script da porta de demonstração
-exit-title = Fechar o OliViewer?
+exit-title = Fechar o OLIViewer?
 exit-world-body = Sair do viewer ou retornar à tela de login?
-exit-login-body = Deseja sair do OliViewer?
+exit-login-body = Deseja sair do OLIViewer?
 exit-waiting = Saindo…
 exit-logout = Desconectar
 exit-logout-hint = Encerre a sessão e retorne à tela de login.
@@ -2047,7 +2047,6 @@ keybinds-numpad-2 = + (teclado numérico)
 keybinds-numpad-3 = - (teclado numérico)
 ui-land-dialogs-select = - Selecione -
 cli-fps-limit-requires-a-value-between-1-and-500 = --fps-limit requer um valor entre 1 e 500
-cli-login-requires-three-values = --login requer um nome, um sobrenome e uma senha
 cli-unknown-grid = grid desconhecida para --grid: { $grid } (agni, aditi, um nome de grid salvo ou um URI de login)
 keybinds-numpad-4 = . (teclado numérico)
 keybinds-numpad-5 = / (teclado numérico)
@@ -2263,7 +2262,6 @@ world-mod-voice-moderation-failed = Não é possível alterar o silenciamento da
 world-mod-voice-moderation-all-failed = Não é possível alterar a voz próxima de todos os residentes.
 world-mod-voice-muted-by-moderator = O moderador silenciou seu chat de voz. As pessoas neste local não ouvirão você se você falar.
 world-mod-voice-unmuted-by-moderator = Seu chat de voz agora pode ser ouvido por pessoas neste local.
-build-ui-texture-aligns-the-available-texture-layers = Alinha as camadas de textura disponíveis
 ui-options-synchronizes-frames-with-the-monitor-refresh-rate-no-tearing = Sincroniza quadros com a taxa de atualização do monitor (sem tearing, latência um pouco maior). Desativado por padrão
 common-align = Alinhar
 build-ui-texture-align-planar-faces = Alinhar faces planas
@@ -2551,13 +2549,13 @@ ui-texture-picker-no-textures-in-the-loaded-inventory = Nenhuma textura no inven
 world-tphistory-today = Hoje
 app-aurora-elsewhere = OLIViewer em outro lugar
 common-aurora-demo = Demonstração OLIViewer
-demo-aurora-viewer-rust-vulkan = { "OliViewer\u000ARust · Vulkan" }
-demo-aurora-viewer-rust-metal = { "OliViewer\u000ARust · Metal" }
-ui-login-aurora-viewer-v = OliViewer v{ $value0 }
-cli-aurora-viewer = { "OliViewer " }{ $version }
-cli-aurora-viewer-2 = { "OliViewer " }{ $version }{ " - " }{ $t }
-common-aurora-viewer = { "OliViewer " }{ $value0 }
-app-aurora-viewer-unable-to-initialize-vulkan = { "OliViewer: não é possível inicializar o Vulkan: " }{ $e }
+demo-aurora-viewer-rust-vulkan = { "OLIViewer\u000ARust · Vulkan" }
+demo-aurora-viewer-rust-metal = { "OLIViewer\u000ARust · Metal" }
+ui-login-aurora-viewer-v = OLIViewer v{ $value0 }
+cli-aurora-viewer = { "OLIViewer " }{ $version }
+cli-aurora-viewer-2 = { "OLIViewer " }{ $version }{ " - " }{ $t }
+common-aurora-viewer = { "OLIViewer " }{ $value0 }
+app-aurora-viewer-unable-to-initialize-vulkan = { "OLIViewer: não é possível inicializar o Vulkan: " }{ $e }
 splash-starting = Iniciando…
 splash-settings = Lendo as configurações…
 splash-gpu = Preparando a placa de vídeo…
@@ -2568,18 +2566,18 @@ splash-update-closing = Fechando a versão anterior…
 splash-update-installing = Instalando a atualização…
 splash-update-cache = Limpando o cache…
 splash-update-launching = Iniciando a nova versão…
-app-aurora-viewer-unable-to-initialize-metal = { "OliViewer: não é possível inicializar o Metal: " }{ $e }
+app-aurora-viewer-unable-to-initialize-metal = { "OLIViewer: não é possível inicializar o Metal: " }{ $e }
 app-graphics-start-memory-full =
-    A placa de vídeo está sem memória livre para o OliViewer. Outro programa está usando essa memória.
+    A placa de vídeo está sem memória livre para o OLIViewer. Outro programa está usando essa memória.
 
     O que tentar:
-    • feche os programas que usam a placa de vídeo, como outro viewer, um jogo ou um editor de vídeo ou 3D, e depois abra o OliViewer novamente;
-    • em um notebook com duas placas de vídeo, confira qual delas o OliViewer usa.
+    • feche os programas que usam a placa de vídeo, como outro viewer, um jogo ou um editor de vídeo ou 3D, e depois abra o OLIViewer novamente;
+    • em um notebook com duas placas de vídeo, confira qual delas o OLIViewer usa.
 
     Log desta inicialização: { $log }
-app-graphics-start-failed-title = O OliViewer não pode ser iniciado
+app-graphics-start-failed-title = O OLIViewer não pode ser iniciado
 app-graphics-start-failed =
-    O OliViewer não conseguiu abrir uma placa de vídeo para desenhar a janela.
+    O OLIViewer não conseguiu abrir uma placa de vídeo para desenhar a janela.
 
     O que tentar:
     • Atualize o driver da placa de vídeo.
@@ -2590,7 +2588,7 @@ app-graphics-start-failed =
     Detalhes: { $e }
 
     Registro desta inicialização: { $log }
-app-gpu-stall-title = OliViewer: a placa gráfica não está respondendo
+app-gpu-stall-title = OLIViewer: a placa gráfica não está respondendo
 app-gpu-stall =
     A placa gráfica não finaliza uma imagem há { $seconds } segundos. O OLIViewer continua funcionando (o mundo, o som e as conversas continuam), mas nenhuma imagem pode ser renderizada até a placa voltar a responder.
 
@@ -2607,7 +2605,7 @@ app-gpu-recovered-safe = O driver de vídeo foi reiniciado de novo em poucos min
 app-vr-runtime-closed-title = Software de VR encerrado
 app-vr-runtime-closed = Seu software de VR, como o SteamVR, foi fechado. O OLIViewer reabriu a janela sem ele e manteve sua sessão. O mundo volta a carregar em instantes. A VR volta na próxima vez que você abrir o OLIViewer.
 app-vr-runtime-closed-at-start = Seu software de VR, como o SteamVR, foi fechado. O OLIViewer reabriu a janela sem ele e manteve sua sessão. O mundo volta a carregar em instantes. A VR volta na próxima vez que você abrir o OLIViewer. O OLIViewer carrega seu software de VR a cada inicialização: para impedir isso, desative Preferências › Câmera › VR › Preparar a realidade virtual ao iniciar.
-app-gpu-lost-title = OliViewer: a placa gráfica foi perdida
+app-gpu-lost-title = OLIViewer: a placa gráfica foi perdida
 app-gpu-lost =
     A placa gráfica parou de responder ao OLIViewer: o driver foi reiniciado (a renderização demorou demais ou a memória de vídeo ficou cheia), ou a placa foi removida ou assumida por outro programa. Não é mais possível renderizar imagens: o OLIViewer será fechado quando você pressionar OK (sua sessão será encerrada corretamente).
 
@@ -2830,7 +2828,7 @@ ui-environment-based-on-day-cycle = Baseado no ciclo diário
 build-ui-object-bias = Viés
 common-library = Biblioteca
 app-welcome = Boas-vindas!
-demo-welcome-to-the-aurora-viewer-demo = Boas-vindas à demonstração do OliViewer! 🐺✨❤️
+demo-welcome-to-the-aurora-viewer-demo = Boas-vindas à demonstração do OLIViewer! 🐺✨❤️
 demo-region-day-cycle = OLIViewer Nórdica
 demo-region-telehub = Ponto de chegada
 demo-region-telehub-object = Pedra de chegada
@@ -3142,8 +3140,8 @@ inventory-demo-nested-folder = Nível { $level }
 inventory-demo-destination = Destino do teste
 keybinds-middle-click = Clique com o botão do meio
 ui-options-camera-click-my-avatar-keep-camera = Clicar no meu avatar: manter a câmera
-ui-login-second-life-client-rust-vulkan = Cliente SL & OpenSim · Rust · Vulkan/OpenGL
-ui-login-second-life-client-rust-metal = Cliente SL & OpenSim · Rust · Metal/OpenGL
+ui-login-second-life-client-rust-vulkan = Cliente Second Life · Rust · Vulkan
+ui-login-second-life-client-rust-metal = Cliente Second Life · Rust · Metal
 build-ui-general-click-to = Clique para:
 ui-options-camera-clicking-your-avatar-does-not-return-the-camera-behind = Mantenha a visualização atual ao clicar em seu avatar ou em um anexo sem ação de toque. Alt+clique ainda altera o foco da câmera.
 build-ui-tools-click-in-the-world-to-build = Clique no mundo para construir.
@@ -3374,7 +3372,7 @@ ui-options-flash-conversations-nearby-hint = A linha de um residente no chat loc
 ui-options-announce-incoming-im = Avisar quando alguém começar a digitar uma mensagem instantânea
 ui-options-announce-incoming-im-hint = Quando um residente começa a digitar uma mensagem instantânea para você, a conversa abre com um aviso e o nome da pessoa, antes de a mensagem chegar.
 ui-options-unread-ims-in-window-title = Mostrar o total de conversas não lidas no título da janela
-ui-options-unread-ims-in-window-title-hint = Quando há mensagens instantâneas, de grupos ou de conferências ainda não lidas, o título começa com a contagem, como em “(3) OliViewer”. A barra de tarefas também mostra o título.
+ui-options-unread-ims-in-window-title-hint = Quando há mensagens instantâneas, de grupos ou de conferências ainda não lidas, o título começa com a contagem, como em “(3) OLIViewer”. A barra de tarefas também mostra o título.
 ui-options-im-tab-order = Ordenar abas de conversa por tipo
 ui-options-im-tab-order-hint = Uma nova aba entra depois da última aba do mesmo tipo, na ordem escolhida abaixo. As abas que você moveu manualmente ficam onde estão.
 ui-options-im-tab-order-kinds = Ordem
@@ -3543,8 +3541,6 @@ common-debug = Debug
 world-mod-requesting-teleport = Solicitando teleporte…
 common-request-teleport = Solicitar teleporte
 ui-contacts-ask-to-teleport-you = { "Pedir a " }{ $value0 }{ " que teleporte você?" }
-ui-contacts-message-hint = Mensagem (opcional)
-ui-contacts-enter-to-confirm = Pressione Enter para confirmar
 ui-contacts-offer-teleport-to = { "Oferecer a " }{ $value0 }{ " um teleporte para sua localização com a seguinte mensagem?" }
 ui-contacts-offer-teleport-to-residents =
     { $count ->
@@ -3559,7 +3555,6 @@ ui-environment-blue-density = Densidade azul
 ui-environment-haze-density = Densidade de neblina
 build-ui-features-density-in-100-kg-m-3 = { "Densidade em\u000A100 kg/m^3" }
 ui-inventory-controls-since-last-logout = Desde o último logout
-ui-login-latest = Mais recente
 ui-land-covenant-last-modified = Última modificação: { $when }
 ui-login-last-location = Último local
 ui-login-favorites = Favoritos
@@ -4112,7 +4107,7 @@ ui-place-details-location-details-2 = { "Detalhes do local: " }{ $value0 }
 common-expand = Expandir
 ui-inventory-controls-expand-displayed-folders = Expandir as pastas exibidas
 ui-places-expand-all-folders = Expandir todas as pastas
-demo-aurora-viewer-developer = Desenvolvedor do OliViewer.
+demo-aurora-viewer-developer = Desenvolvedor do OLIViewer.
 common-water = Água
 world-inventory-preview-water-haze-density-refraction-wave-scale-normal-texture = { "Água\u000A\u000ADensidade de neblina: " }{ $value0 }{ "\u000ARefração: " }{ $value1 }{ "\u000AEscala das ondas: " }{ $value2 }{ "\u000ATextura normal: " }{ $value3 }
 demo-env-turquoise-water = Água turquesa
@@ -4855,7 +4850,6 @@ inspect-creator-profile-tip = Perfil do criador original do objeto destacado
 inspect-totals-visible = Faces visíveis
 inspect-totals-complexity = Complexidade
 inspect-totals-textures = Texturas
-ui-login-installed = Instalada
 world-inventory-demo-instructions = Instruções
 build-ui-features-intensity = Intensidade
 ui-environment-intensity-of-lighting-effects-such-as-realistic-bright-skies = Intensidade dos efeitos de iluminação, como céus brilhantes realistas e exposição dinâmica. O padrão é 1,0; 0 desativa; valores entre 0 e 1 combinam iluminação ambiente e HDR.
@@ -5304,7 +5298,6 @@ ui-options-stream-title-announce = Enviar o título para um canal
 ui-options-stream-title-announce-help = Também sussurra o título neste canal, para os scripts que o escutam
 ui-options-stream-title-channel = Canal
 ui-options-mute-when-minimized = Silenciar quando minimizado
-ui-options-mute-when-minimized-help = Nenhum som enquanto o viewer está minimizado na barra de tarefas (perder o foco não basta). Não funciona no Wayland, que não informa a uma janela que ela está minimizada
 ui-options-camera-smoothing = Suavização
 build-land-smooth = Suavizar
 ui-bars-block-list = Lista de bloqueio
@@ -5857,8 +5850,8 @@ demo-fav-cats-island = Ilha dos Gatos
 demo-fav-prism-gallery = Galeria Prisma
 demo-fav-shadow-forest = Floresta Sombria
 demo-fav-orbital-station = Estação Orbital
-demo-land-aurora-viewer-s-offline-demo-parcel-visit-the-fountain = { "Parcela de demonstração offline do OliViewer.\u000AVisite a fonte, a praia e o morro." }
-demo-aurora-viewer-s-offline-demo-parcel = Parcela de demonstração offline do OliViewer.
+demo-land-aurora-viewer-s-offline-demo-parcel-visit-the-fountain = { "Parcela de demonstração offline do OLIViewer.\u000AVisite a fonte, a praia e o morro." }
+demo-aurora-viewer-s-offline-demo-parcel = Parcela de demonstração offline do OLIViewer.
 ui-parcel-icons-isolated-parcel-you-cannot-see-residents-on-other-parcels = Parcela isolada: você não pode ver os residentes de outras parcelas, eles não podem ver você e o chat local não ultrapassa os limites.
 ui-parcel-icons-frozen-you-cannot-move-or-interact = Congelado pelo proprietário da parcela ou administrador da propriedade: você não pode se mover ou interagir com o mundo até ser liberado.
 ui-minimap-banned-parcels = Parcelas proibidas
@@ -6279,7 +6272,7 @@ world-mod-someone = Alguém
 demo-has-anyone-seen-the-new-eep-sky = Alguém viu o novo céu EEP?
 demo-conference-invitation = Alguém quer dar uma volta pela praça?
 common-quit = Sair
-ui-bars-quit-aurora-viewer = Sair do OliViewer
+ui-bars-quit-aurora-viewer = Sair do OLIViewer
 ui-options-camera-exit-with-mouse-wheel = Sair com a roda do mouse
 ui-contacts-leave-group = Sair do grupo
 ui-contacts-leave-group-2 = Sair do grupo '{ $n }'?
@@ -6736,7 +6729,7 @@ ui-options-no-neighbour-regions = Somente a região em que estou
 ui-options-no-neighbour-regions-help = Não se conectar às regiões vizinhas: mais leve para a rede e o computador, mas elas não são mostradas, as travessias a pé ou em veículos são menos confiáveis e pode ser necessário um teleporte. Entra em vigor por completo após o próximo teleporte.
 ui-perf-network-to-world = Rede para o mundo
 common-resident = Residente
-demo-resident-in-aurora-viewer-s-offline-demo = Residente na demonstração offline do OliViewer 🐺✨
+demo-resident-in-aurora-viewer-s-offline-demo = Residente na demonstração offline do OLIViewer 🐺✨
 ui-land-options-residential = Residencial
 ui-options-residents = Residentes
 ui-options-cascaded-shadow-resolution-and-distance = Resolução e distância de sombra em cascata
@@ -7030,7 +7023,6 @@ ui-options-mouse = Mouse
 keybinds-mouse-back = Botão Voltar do mouse
 keybinds-mouse-forward = Botão Avançar do mouse
 keybinds-mouse = { "Mouse " }{ $value0 }
-ui-options-below-the-name-in-name-tags-beside-it-in = Abaixo do nome nas etiquetas de nome, ao lado dele no chat
 ui-options-below-the-name-from-green-to-red-based-on = Abaixo do nome, de verde a vermelho com base no limite de complexidade (como o Legacy Viewer)
 ui-options-below-the-name-from-green-to-red-based-on-2 = Abaixo do nome, de verde a vermelho com base no limite de complexidade (como o Legacy Viewer); cinza para você
 common-subdivide = Subdividir
@@ -7094,7 +7086,7 @@ ui-bars-script-library = Biblioteca de scripts
 ui-bars-message-of-the-day = Mensagem do dia
 ui-bars-wiki = Wiki do OLIViewer
 ui-bars-knowledge-base = Base de conhecimento
-ui-bars-about = Sobre o OliViewer
+ui-bars-about = Sobre o OLIViewer
 cmdline-dice-successes = { "Sucessos: " }{ $successes }
 build-manip-south = Sul
 common-next = Próximo
@@ -7748,7 +7740,6 @@ build-ui-features-glass = Vidro
 build-ui-object-locked = Bloqueado
 ui-options-commands-to-an-avatar = Para um avatar
 ui-options-commands-to-a-region = Para uma região
-ui-login-version = Versão
 ui-perf-compact-version = Versão compacta
 ui-login-development-version = Versão de desenvolvimento
 ui-minimap-green = Verde
@@ -8119,7 +8110,6 @@ photo-quality-warning-title = Usar a qualidade gráfica máxima?
 photo-quality-warning-text = Enquanto a janela de foto estiver aberta, a qualidade para fotos eleva ao máximo a distância de renderização, nível de detalhe (LOD), sombras, reflexos e resolução das texturas. Também usa MSAA 8× e renderiza a imagem com o dobro do tamanho. Em computadores ou placas de vídeo menos potentes, o viewer pode ficar lento, travar ou fechar inesperadamente. Ao desativar a opção ou fechar a janela, seus ajustes voltam ao normal.
 photo-quality-warning-ok = Ativar mesmo assim
 photo-quality-loading = Carregando os detalhes… ({ $count } texturas)
-photo-quality-reduced = Qualidade reduzida: memória de vídeo quase cheia
 photo-quality-off-after-crash = Desativar a qualidade para fotos após uma falha
 photo-quality-off-after-crash-help = Se o OLIViewer falhar ou for interrompido com a qualidade para fotos ativada, a próxima inicialização desativa a opção e explica o motivo na tela de login.
 photo-freeze-hint = Tirada agora e mantida na tela até ser salva
@@ -9123,8 +9113,6 @@ common-scale = Escala
 demo-scale-scale-alpha-mask = Escala (SCALE), máscara alfa
 ui-environment-hdr-scale = Escala HDR
 ui-land-media-automatic-scaling = Escala automática
-ui-options-interface-scale = Escala de interface
-ui-options-interface-scale-help = Arraste para redimensionar a interface ao vivo. O centro é o tamanho padrão (100%). Você também pode digitar uma porcentagem e pressionar Enter.
 ui-environment-personal-lighting = Iluminação pessoal
 common-personal-lighting = Iluminação pessoal…
 ui-options-listen = Ouvir
@@ -9390,7 +9378,6 @@ hud-move-locked = Bloquear movimento rápido
 hud-local-scale-reset = Redefinir para 100%
 hud-local-scale-forget = Esquecer o tamanho salvo
 hud-local-scale-help = Segure a tecla HUD: arraste com o botão esquerdo para mover, use a roda para redimensionar, Shift para passos mais precisos. O tamanho é salvo neste PC por nome e criador, para esta conta. Ao editar um HUD, a roda sem esta tecla amplia a visualização de todos os HUDs.
-cli-help = { "OliViewer\u000A\u000AUso: aurora-viewer [--title <texto>] [--fps-limit <fps>] [--vr] [--language <código>] [--grid <nome>]\u000A                    [--login <nome> <sobrenome> <senha>] [--version] [--uninstall] [<slurl>]\u000A\u000A  --title <texto>   Nomeia esta janela (\"OliViewer <versão> - <texto>\") e seu registro\u000A                    (aurora-<texto>.log ou aurora-demo-<texto>.log no modo de demonstração)\u000A  --fps-limit <fps>  Limita este processo a 1–500 FPS sem salvar preferências\u000A  --language <código>  Seleciona o idioma da interface só para este processo (" }{ $languages }{ ")\u000A  --grid <nome>    Inicia em agni, aditi, um grid salvo ou um URI de login (também --loginuri <uri>)\u000A  --login <nome> <sobrenome> <senha>  Entra imediatamente nesta conta\u000A  <slurl>, --url <slurl>  Inicia neste lugar e ignora os argumentos seguintes. Se o viewer\u000A                        já estiver aberto, a instância em execução recebe o link\u000A  --vr             Entra em VR ao abrir o mundo (headset conectado)\u000A  -V, --version   Mostra a versão sem abrir o viewer\u000A  --uninstall      Remove os registros do OLIViewer fora das próprias pastas (links, armazenamento\u000A                   de credenciais e complemento do Blender), mostra o que restou e sai\u000A  -h, --help       Mostra esta ajuda\u000A\u000AUse variáveis de ambiente para testes (AURORA_DEMO=1, AURORA_CAPTURE=...).\u000AConsulte README.md." }
 demo-media-page = { "data:text/html;charset=utf-8,<html><body style='margin:0;height:100vh;background:linear-gradient(135deg,%232a1f4a,%230f6d6d);color:white;font:56px sans-serif;text-align:center'><h1 style='margin:40px 0 10px'>Mídia do OLIViewer</h1><p id='t' style='font-size:90px;margin:10px'>--</p><button onclick=\"document.body.style.background='%237a3b9c';this.textContent='Clicou!'\" style='font-size:48px;padding:10px 40px'>Clique</button><br><input placeholder='Digite aqui' style='font-size:44px;margin-top:30px;width:70%'><script>setInterval(function(){document.getElementById('t').textContent=new Date().toLocaleTimeString()},250)</script></body></html>" }
 demo-nearby-media-page-cinema = { "data:text/html;charset=utf-8,<html><head><title>Cinema da praça</title></head><body style='margin:0;height:100vh;background:%23402060;color:white;font:64px sans-serif;text-align:center'><h1 style='margin-top:180px'>Cinema</h1></body></html>" }
 demo-nearby-media-page-next-door = { "data:text/html;charset=utf-8,<html><head><title>Parcela ao lado</title></head><body style='margin:0;height:100vh;background:%23205040;color:white;font:64px sans-serif;text-align:center'><h1 style='margin-top:180px'>Ao lado</h1></body></html>" }
@@ -9430,7 +9417,7 @@ status-fps-fps = { $fps }{ " fps" }
 status-unknown = (desconhecido)
 status-public = (público)
 status-readme-txt = README.txt
-status-aurora-viewer-skin-theme-json-colors = { "Skin do OliViewer\u000A\u000Atheme.json  : cores (#RRGGBB), cantos, tamanhos de fonte\u000Alayout.json : botões da barra (ícone + comando), opções de conversa\u000A(copie os arquivos *.example.json para começar com os valores padrão)\u000Aicons/      : arquivos PNG que substituem os ícones internos (mesmo nome de arquivo)\u000A\u000AAs alterações são recarregadas automaticamente enquanto você está no mundo.\u000AComandos: help, conversations, speak, fly, mouselook, people, friends, inventory,\u000Aappearance, search, worldmap, minimap, performance, sit, home, preferences.\u000A" }
+status-aurora-viewer-skin-theme-json-colors = { "Skin do OLIViewer\u000A\u000Atheme.json  : cores (#RRGGBB), cantos, tamanhos de fonte\u000Alayout.json : botões da barra (ícone + comando), opções de conversa\u000A(copie os arquivos *.example.json para começar com os valores padrão)\u000Aicons/      : arquivos PNG que substituem os ícones internos (mesmo nome de arquivo)\u000A\u000AAs alterações são recarregadas automaticamente enquanto você está no mundo.\u000AComandos: help, conversations, speak, fly, mouselook, people, friends, inventory,\u000Aappearance, search, worldmap, minimap, performance, sit, home, preferences.\u000A" }
 status-area-m-l-price-l-m = { $value0 }{ "\u000A" }{ $area }{ " m² L$ " }{ $price }{ " (" }{ $value1 }{ " L$/m²)" }
 status-days = { " dias" }
 status-hours = { " horas" }
@@ -9940,8 +9927,8 @@ monitor-media-face = Face de mídia · { $what }
 monitor-media-search = Página de busca
 monitor-media-marketplace = Marketplace
 monitor-media-profile = Página de perfil
-crash-title = OliViewer — Relatório de falha
-crash-heading = O OliViewer foi encerrado inesperadamente
+crash-title = OLIViewer — Relatório de falha
+crash-heading = O OLIViewer foi encerrado inesperadamente
 crash-explanation = Sua sessão foi encerrada. Os detalhes abaixo podem ajudar a identificar o problema.
 crash-local-only = Os detalhes estão salvos neste computador. Nenhum dado foi enviado.
 crash-details = Detalhes técnicos
@@ -9982,9 +9969,9 @@ crash-publish = Publicar no GitHub
 crash-open-browser = Abrir no navegador
 crash-body-copied = O relatório foi copiado. Cole-o na issue que acabou de abrir.
 crash-back = Voltar
-crash-report-summary = Falha do OliViewer
+crash-report-summary = Falha do OLIViewer
 crash-report-expected = O viewer deveria continuar em execução.
-crash-report-actual = O OliViewer foi encerrado inesperadamente.
+crash-report-actual = O OLIViewer foi encerrado inesperadamente.
 crash-report-reason = Tipo de falha
 crash-report-exit-code = Código de saída do processo
 bug-log-native = exceção nativa
@@ -9993,13 +9980,7 @@ update-title = Uma atualização está disponível
 update-downloading-title = Baixando a atualização
 update-ready-title = Pronto para atualizar
 update-intro = Uma nova versão do OLIViewer está esperando por você.
-update-current = VERSÃO ATUAL
-update-new = NOVA VERSÃO
 update-release-notes = Novidades
-update-demo-notes =
-    • Uma interface mais acolhedora, em inglês e francês.
-    • Melhorias de estabilidade e desempenho.
-    • Instalação verificada, com restauração da versão anterior se a inicialização falhar.
 update-downloading = Download em andamento…
 update-transfer = { $downloaded } / { $total } MB
 update-ready = O download foi concluído.
@@ -10042,8 +10023,8 @@ update-error-filesystem = Não foi possível preparar a instalação. Verifique 
 update-error-package = O pacote está incompleto ou inválido. A instalação atual é preservada.
 update-error-unsupported = Esta versão não pode ser instalada automaticamente a partir desta pasta. Baixe-a de sua página e extraia-a para uma pasta dedicada.
 update-error-protected = O OLIViewer não consegue se atualizar nessa pasta. Ela pertence a um pacote Flatpak, Snap ou AppImage, ou sua conta não tem permissão de gravação. Atualize o OLIViewer pelo mesmo método usado na instalação ou baixe a versão nova na página de lançamentos.
-update-error-drive-root = O OLIViewer não consegue se atualizar em uma pasta na raiz da unidade, como E:\OliViewer. Mova a pasta um nível abaixo, por exemplo para E:\Games\OliViewer, abra o OLIViewer por lá e tente atualizar de novo.
-update-error-unsupported-macos = No macOS, a atualização é manual. Baixe a nova versão na página do OLIViewer e substitua o OliViewer na pasta Aplicativos.
+update-error-drive-root = O OLIViewer não consegue se atualizar em uma pasta na raiz da unidade, como E:\OLIViewer. Mova a pasta um nível abaixo, por exemplo para E:\Games\OLIViewer, abra o OLIViewer por lá e tente atualizar de novo.
+update-error-unsupported-macos = No macOS, a atualização é manual. Baixe a nova versão na página do OLIViewer e substitua o OLIViewer na pasta Aplicativos.
 update-error-startup = Não foi possível iniciar o utilitário de atualização. A instalação atual foi preservada.
 update-rollback = A nova versão não foi iniciada corretamente. A instalação anterior foi restaurada.
 update-rollback-install = Não foi possível instalar a nova versão. A instalação anterior foi preservada.
@@ -12691,7 +12672,7 @@ buy-land-can-not-change = Não pode ser unido ou subdividido.
 buy-land-covenant-section = Convênio da propriedade
 buy-land-must-agree = Você deve concordar com o convênio da propriedade:
 buy-land-agree-covenant = Concordo com o convênio definido acima.
-buy-land-cannot-close = Você não pode fechar a janela Comprar terreno até que o OliViewer estime o preço desta transação.
+buy-land-cannot-close = Você não pode fechar a janela Comprar terreno até que o OLIViewer estime o preço desta transação.
 buy-land-nothing-selected = Não é possível comprar terreno: nenhuma parcela selecionada.
 buy-land-across-regions = Não é possível comprar terreno porque a seleção abrange diversas regiões. Selecione uma área menor e tente novamente.
 buy-land-only-officer = Não é possível comprar terrenos para o grupo: você não tem permissão para comprar terrenos para seu grupo ativo.
@@ -13482,7 +13463,6 @@ water-effects-title = Água
 water-effects-enabled = Efeitos de água aprimorados
 water-effects-help = Efeitos locais da água para a água da região. Objetos e avatares mantêm a física do simulador.
 water-effects-quality = Qualidade dos efeitos
-water-effects-quality-help = Controla a distância de interação, detalhes da simulação e o número de gotas e bolhas. As escolhas individuais são mantidas.
 water-effects-waves = Ondas geométricas
 water-effects-shore = Espuma costeira
 water-effects-contact = Espuma ao redor de objetos
@@ -14660,7 +14640,6 @@ wearable-not-worn = Vista este item antes de editá-lo.
 wearable-changed = Este item de aparência mudou ou não está mais vestido. Abra-o novamente para editá-lo.
 wearable-error = Este ativo de aparência não pôde ser lido ou salvo.
 wearable-readonly = Este item não pode ser modificado.
-wearable-texture-inventory = Escolha uma textura do seu inventário.
 wearable-local-preview = Salvar mantém as referências a texturas locais sem enviar as imagens.
 wearable-loading = Carregando item de aparência…
 wearable-saving = Salvando…
@@ -14851,9 +14830,9 @@ about-copied = Copiado
 about-copy-hint = Copia todos os itens acima em inglês, para uma solicitação de suporte ou relatório de bug.
 about-click-to-copy = Clique para copiar este valor
 about-build-pill = Compilação { $profile }
-about-third-party-viewer = O OliViewer é um viewer de terceiros. A Linden Lab, criadora do Second Life, não distribui nem oferece suporte ao OliViewer.
+about-third-party-viewer = O OLIViewer é um viewer de terceiros. A Linden Lab, criadora do Second Life, não distribui nem oferece suporte ao OLIViewer.
 about-release-notes = Notas de versão
-about-licence-title = Licença do OliViewer
+about-licence-title = Licença do OLIViewer
 about-licence-gpl = GNU GPL v3
 about-source-code = Código-fonte
 about-section-viewer = Viewer
@@ -14865,7 +14844,6 @@ about-commit = Commit da compilação
 about-build = Perfil de compilação
 about-language = Idioma
 about-window-size = Tamanho da janela
-about-ui-scale = Dimensionamento da IU
 about-rlva = API RestrainedLove
 about-off = Desligado
 about-os = Versão do sistema operacional
@@ -14906,7 +14884,6 @@ ui-appearance-folders-empty = Pasta vazia
 ui-appearance-folders-save-in = Salvar em
 world-outfit-folders-cannot-move-here = Não pode ser movido para esta pasta.
 world-outfit-folders-already-there = Já está nesta pasta.
-world-outfit-folders-too-deep = As pastas de visuais não vão além de quatro níveis.
 world-outfit-paste-cannot-be-used-in-outfits = Um ou mais itens não podem ser usados em visuais.
 world-outfit-paste-already-in-outfit = Já está neste visual.
 world-outfit-paste-already-worn = Já está vestido.
@@ -15180,7 +15157,6 @@ ui-weather-northern-lights-direction-tip = Posição da aurora na bússola (0° 
 ui-weather-northern-lights-height = Altura
 ui-weather-northern-lights-height-tip = Altura da base da aurora, baixa no horizonte ou alta acima da cabeça.
 ui-weather-northern-lights-colours = Cores
-ui-weather-northern-lights-colours-tip = Toda verde, verde sob violeta ou verde sob vermelho como em uma tempestade forte.
 ui-weather-northern-lights-green = Verde
 ui-weather-northern-lights-violet = Violeta
 ui-weather-northern-lights-red = Vermelho
