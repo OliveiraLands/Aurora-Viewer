@@ -12392,9 +12392,12 @@ impl App {
         #[cfg(target_os = "android")]
         {
             let has_sheet = ui::widgets::mobile_container::has_active_sheet(&self.egui_ctx);
-            crate::android::set_back_consumed(self.mobile_vr.enabled || self.camera.mouselook() || has_sheet);
+            crate::android::set_back_consumed(
+                self.mobile_hud.menu_open || self.mobile_vr.enabled || self.camera.mouselook() || has_sheet,
+            );
             if crate::android::take_back_pressed() {
-                if has_sheet {
+                if self.mobile_hud.handle_back() {
+                } else if has_sheet {
                     ui::widgets::mobile_container::request_close_active(&self.egui_ctx);
                 } else if self.mobile_vr.enabled {
                     self.vr_toggle = true;
@@ -20724,6 +20727,7 @@ impl App {
                     chrome.bottom = true;
                 }
                 if self.toolbar_ui.needs_commands(&ctx, self.settings.toolbar.as_ref())
+                    || self.mobile_hud.menu_open
                     || (self.demo && std::env::var_os("AURORA_DEMO_TOOLBAR").is_some())
                 {
                     ui::bars::collect_menu(ui, &p, &mut self.panels, &status);
@@ -21347,6 +21351,8 @@ impl App {
                         voice_connected: self.voice.light == crate::voice::VoiceLight::Connected,
                         mic_on: self.mic_on,
                         recent_chat,
+                        icons: Some(icons),
+                        menu_layout: self.settings.toolbar.as_ref().map(|t| &t.menu_layout),
                     };
                     let hud_act = self.mobile_hud.show(ui.ctx(), &p, &hud_ctx);
                     if hud_act.open_chat {
@@ -23917,7 +23923,13 @@ impl App {
         sync_auto_render_scale(&mut self.settings, window.scale_factor());
         #[cfg(target_os = "android")]
         {
-            if crate::ui::mobile_prefs::current().graphics_backend != crate::ui::mobile_prefs::MobileBackend::Vulkan {
+            // Android always defaults to OpenGL ES for consistent driver stability;
+            // Vulkan is only attempted when explicitly requested via AURORA_BACKEND=vulkan.
+            let force_vulkan = std::env::var("AURORA_BACKEND")
+                .ok()
+                .and_then(|v| aurora_render::GraphicsBackend::parse(&v))
+                == Some(aurora_render::GraphicsBackend::Vulkan);
+            if !force_vulkan {
                 crate::android::crashlytics_log("resume_startup: starting OpenGL ES renderer directly");
                 let size = window.inner_size();
                 if std::env::var_os("AURORA_NOVSYNC").is_some() {

@@ -19,7 +19,8 @@ These rules apply to all work in this repository (OliveiraLands / OLIViewer) alo
 
 ## 2. Merging Upstream (`upstream/main`)
 
-- Never drop OliViewer-specific implementations during an upstream merge (Android target and `lib.rs` entry point, OpenGL/GLES `glow_backend` compatibility renderer, mobile/touch UI layouts, branding, `README.md`, and mobile defaults/optimizations).
+- **Always prioritize our project's changes when pulling and merging from upstream:** when resolving conflicts with `upstream/main`, favor OLIViewer's local changes over upstream and adapt/integrate upstream updates around them rather than overwriting our code.
+- **Strictly preserve mobile and OpenGL functionality:** never drop or break OLIViewer-specific implementations during an upstream pull or merge — especially mobile support (Android target, `lib.rs` entry point, mobile/touch UI layouts, and mobile defaults/optimizations) and OpenGL/GLES support (`glow_backend` compatibility renderer), as well as branding and `README.md`.
 - After resolving conflicts, run the UI branding check on `crates/aurora-i18n/locales/*.ftl`, verify `cargo check --workspace` and `cargo test -p aurora-i18n`, and do not commit unless explicitly requested by the user.
 
 ## 3. Update `README.md` Before Committing & Pushing

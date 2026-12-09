@@ -63,15 +63,14 @@ OliViewer adds a native mobile target (`packaging/android/`, `packaging/ios/`, `
   - Background Vulkan initialization (`SendRenderer`) off the Android event-loop thread to eliminate cold-start 5-second ANRs, with safe worker `join()` on `suspended` / `exiting` before `ANativeWindow` teardown.
   - Automatic display-matched render scale (`render_scale_auto`), `Preset::Low` default on new Android profiles, foreground focus restoration on resume (preventing false 15 FPS background throttling), and mobile-friendly rayon worker caps.
   - Per-pass GPU frame-split diagnostic (`android_frame_split`) is **off by default** so frames submit in a single batch without mid-frame `device.poll` stalls (can still be enabled for debugging via `adb shell setprop debug.aurora.split 1`).
-- **OpenGL ES 3.0+ Default on Android (with Opt-In Vulkan):**
-  - Android starts directly on the high-parity **OpenGL ES 3.0 / 3.2 (`glow`)** renderer by default (including existing profiles set to `Auto`) for maximum stability across Mali, Adreno, and PowerVR mobile drivers.
-  - Users can opt into the **Vulkan** renderer in *Preferences › Mobile* (automatically falling back to OpenGL ES if Vulkan fails to initialize or suffers a GPU device loss).
+- **OpenGL ES 3.0+ Always Default on Android:**
+  - Android always starts directly on the high-parity **OpenGL ES 3.0 / 3.2 (`glow`)** renderer by default (`GraphicsBackend::platform_default()`, `AndroidManifest.xml`, and mobile startup) for maximum stability across Mali, Adreno, and PowerVR mobile drivers (Vulkan can still be forced for testing via `AURORA_BACKEND=vulkan`).
 - **Mobile Vulkan Performance Presets (*Preferences › Mobile*):**
   - **Max FPS (Vulkan):** One-tap preset applying `Preset::Potato`, 50% render scale (4× fewer shaded pixels), Glow off, and VSync off for maximum mobile frame rate.
   - **Balanced (Low):** One-tap preset applying `Preset::Low`, automatic display-matched render scale, Glow off, and VSync on.
 
 ### Touch-First UI & Ergonomics
-- **Collapsible Mobile HUD & Dock (`ui/mobile_hud.rs`):** Compact top bar (region pill, FPS badge, voice mic toggle, Cinema Mode collapse/restore) and a horizontally scrollable 44 dp bottom dock.
+- **Collapsible Mobile HUD & Dock (`ui/mobile_hud.rs`):** Compact top bar featuring the responsive top-left **OLIViewer main menu button** (touch-styled brand pill opening a searchable, drill-down drawer with all desktop main-menu actions and Android Back support), region pill, FPS badge, voice mic toggle, Cinema Mode collapse/restore, and a horizontally scrollable 44 dp bottom dock.
 - **Virtual Touch Controls (`ui/touch_pad.rs`, `touch.rs`):**
   - Floating or fixed virtual thumbstick with walk/run zones, proportional quadratic turning scaled by the configured sensitivity, and right-thumb jump/fly/down cluster.
   - **Bluetooth Gamepad / VR Remote Support (Android):** Native JNI forwarding of Android `SOURCE_GAMEPAD`, `SOURCE_JOYSTICK`, and D-Pad axes/buttons (`AuroraActivity.java`, `android.rs`).
@@ -98,7 +97,7 @@ Implemented in `crates/aurora-render/src/glow_backend/` (`context.rs`, `renderer
   cargo run -p aurora-viewer
   ```
   Accepted values: `auto` (default), `vulkan` (`vk`), `metal` (`mtl`), and `gl` (`opengl`, `glow`).
-- **Android:** OpenGL ES 3.0 / 3.2 via EGL (`#version 300 es` shaders), selectable in *Preferences › Mobile* (`OpenGL ES`) or used automatically as a fallback when Vulkan fails or hits GPU device loss.
+- **Android:** OpenGL ES 3.0 / 3.2 via EGL (`#version 300 es` shaders), always selected by default on Android (`AURORA_BACKEND=vulkan` can still be used to explicitly test Vulkan).
 - **Visual Parity Pipeline:**
   - **Linear HDR & Post-Processing:** Offscreen `RGBA16F` scene FBO (with `RGBA8` fallback) + `DEPTH_COMPONENT24` depth texture, quarter-resolution glow & HDR bloom with separable Gaussian blur, and unified exposure, **Khronos PBR Neutral** / classic (`legacyGamma`) tonemapping, and single `linear_to_srgb` output.
   - **Terrain & Water:** Dedicated 4-texture classic terrain splatting (`TERRAIN_RAMP`) and 4-layer triplanar PBR terrain (`terrain_pbr` / `terrain_mask`), plus depth-aware refractive & reflective water with shoreline fade, animated waves, Fresnel reflections, and GGX sun glint.
