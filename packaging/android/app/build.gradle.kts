@@ -157,6 +157,8 @@ android {
             }
             if (enableGoogleServices) {
                 extensions.findByName("firebaseCrashlytics")?.let { ext ->
+                    val unstrippedDir = file("build/unstripped-jniLibs").takeIf { it.isDirectory }
+                        ?: file("src/main/jniLibs")
                     ext.javaClass.methods
                         .firstOrNull { it.name == "setNativeSymbolUploadEnabled" && it.parameterCount == 1 }
                         ?.invoke(ext, true)
@@ -170,7 +172,7 @@ android {
                             }
                     ext.javaClass.methods
                         .firstOrNull { it.name == "setUnstrippedNativeLibsDir" && it.parameterCount == 1 }
-                        ?.invoke(ext, file("src/main/jniLibs"))
+                        ?.invoke(ext, unstrippedDir)
                 }
             }
         }
