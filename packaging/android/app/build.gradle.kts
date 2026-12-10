@@ -150,17 +150,27 @@ android {
                 "proguard-rules.pro",
             )
             ndk {
-                debugSymbolLevel = "SYMBOL_TABLE"
+                debugSymbolLevel = "FULL"
             }
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
             if (enableGoogleServices) {
                 extensions.findByName("firebaseCrashlytics")?.let { ext ->
-                    ext.javaClass.getMethod("setNativeSymbolUploadEnabled", Boolean::class.javaPrimitiveType)
-                        .invoke(ext, true)
-                    ext.javaClass.getMethod("setUnstrippedNativeLibsDir", File::class.java)
-                        .invoke(ext, file("src/main/jniLibs"))
+                    ext.javaClass.methods
+                        .firstOrNull { it.name == "setNativeSymbolUploadEnabled" && it.parameterCount == 1 }
+                        ?.invoke(ext, true)
+                        ?: ext.javaClass.methods
+                            .firstOrNull { it.name == "getNativeSymbolUploadEnabled" && it.parameterCount == 0 }
+                            ?.invoke(ext)
+                            ?.let { prop ->
+                                prop.javaClass.methods
+                                    .firstOrNull { it.name == "set" && it.parameterCount == 1 }
+                                    ?.invoke(prop, true)
+                            }
+                    ext.javaClass.methods
+                        .firstOrNull { it.name == "setUnstrippedNativeLibsDir" && it.parameterCount == 1 }
+                        ?.invoke(ext, file("src/main/jniLibs"))
                 }
             }
         }

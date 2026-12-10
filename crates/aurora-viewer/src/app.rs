@@ -24626,6 +24626,7 @@ impl App {
                     Ok(renderer) => {
                         crate::android::crashlytics_set_key("gpu_name", &renderer.info.name);
                         crate::android::crashlytics_set_key("gpu_backend", &renderer.info.backend);
+                        crate::android::crashlytics_set_key("gpu_driver", &renderer.info.driver);
                         crate::android::crashlytics_log("resume_startup: OpenGL ES renderer ready");
                     }
                     Err(error) => {
@@ -29098,6 +29099,7 @@ impl ApplicationHandler for App {
                                     Ok(renderer) => {
                                         crate::android::crashlytics_set_key("gpu_name", &renderer.info.name);
                                         crate::android::crashlytics_set_key("gpu_backend", &renderer.info.backend);
+                                        crate::android::crashlytics_set_key("gpu_driver", &renderer.info.driver);
                                         crate::android::crashlytics_log("about_to_wait: OpenGL ES fallback ready");
                                         Ok(renderer)
                                     }
