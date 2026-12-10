@@ -66,11 +66,13 @@ workflows:
           mkdir -p packaging/android/app/build/unstripped-jniLibs/arm64-v8a
           cp packaging/android/app/src/main/jniLibs/arm64-v8a/*.so packaging/android/app/build/unstripped-jniLibs/arm64-v8a/
           LLVM_STRIP=$(find "$NDK_DIR/toolchains/llvm/prebuilt" -name "llvm-strip" | head -n 1)
-          if [ -n "$LLVM_STRIP" ]; then
-            ls -lh packaging/android/app/src/main/jniLibs/arm64-v8a/
-            "$LLVM_STRIP" --strip-unneeded packaging/android/app/src/main/jniLibs/arm64-v8a/*.so
-            ls -lh packaging/android/app/src/main/jniLibs/arm64-v8a/
+          if [ -z "$LLVM_STRIP" ]; then
+            echo "ERROR: llvm-strip not found under NDK_DIR=$NDK_DIR"
+            exit 1
           fi
+          ls -lh packaging/android/app/src/main/jniLibs/arm64-v8a/
+          "$LLVM_STRIP" --strip-unneeded packaging/android/app/src/main/jniLibs/arm64-v8a/*.so
+          ls -lh packaging/android/app/src/main/jniLibs/arm64-v8a/
       - name: Set up key.properties
         script: |
           if [ -n "${CM_KEYSTORE_PATH:-}" ]; then

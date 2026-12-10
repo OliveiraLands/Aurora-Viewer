@@ -159,9 +159,9 @@ android {
                 extensions.findByName("firebaseCrashlytics")?.let { ext ->
                     val unstrippedDir = file("build/unstripped-jniLibs").takeIf { it.isDirectory }
                         ?: file("src/main/jniLibs")
-                    ext.javaClass.getMethod("setNativeSymbolUploadEnabled", Boolean::class.javaPrimitiveType)
+                    ext.javaClass.getMethod("setNativeSymbolUploadEnabled", Boolean::class.javaObjectType)
                         .invoke(ext, true)
-                    ext.javaClass.getMethod("setUnstrippedNativeLibsDir", File::class.java)
+                    ext.javaClass.getMethod("setUnstrippedNativeLibsDir", Any::class.java)
                         .invoke(ext, unstrippedDir)
                 }
             }
