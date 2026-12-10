@@ -53,7 +53,7 @@ workflows:
         script: |
           export PATH="$HOME/.cargo/bin:$PATH"
           cargo ndk -t "$ANDROID_ABI" --platform "$ANDROID_PLATFORM" -o packaging/android/app/src/main/jniLibs build --lib -p aurora-viewer --release --locked
-      - name: Copy libc++_shared.so from Android NDK
+      - name: Copy libc++_shared.so and strip native libs
         script: |
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           NDK_DIR=$(ls -d "$SDK_DIR"/ndk/* 2>/dev/null | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
@@ -63,6 +63,14 @@ workflows:
           LIBCXX=$(find "$NDK_DIR/toolchains/llvm/prebuilt" -name "libc++_shared.so" -path "*/aarch64-linux-android/*" | head -n 1)
           mkdir -p packaging/android/app/src/main/jniLibs/arm64-v8a
           cp "$LIBCXX" packaging/android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+          mkdir -p packaging/android/app/build/unstripped-jniLibs/arm64-v8a
+          cp packaging/android/app/src/main/jniLibs/arm64-v8a/*.so packaging/android/app/build/unstripped-jniLibs/arm64-v8a/
+          LLVM_STRIP=$(find "$NDK_DIR/toolchains/llvm/prebuilt" -name "llvm-strip" | head -n 1)
+          if [ -n "$LLVM_STRIP" ]; then
+            ls -lh packaging/android/app/src/main/jniLibs/arm64-v8a/
+            "$LLVM_STRIP" --strip-unneeded packaging/android/app/src/main/jniLibs/arm64-v8a/*.so
+            ls -lh packaging/android/app/src/main/jniLibs/arm64-v8a/
+          fi
       - name: Set up key.properties
         script: |
           if [ -n "${CM_KEYSTORE_PATH:-}" ]; then
@@ -73,22 +81,92 @@ workflows:
           storeFile=$CM_KEYSTORE_PATH
           EOF
           fi
-      - name: Build signed Android App Bundle (.aab) and APKs (Play + FOSS)
+      - name: Build signed Android App Bundle (.aab) and APK (Play Store)
         script: |
           chmod +x packaging/android/gradlew
           ./packaging/android/gradlew -p packaging/android bundlePlayRelease assemblePlayRelease
           if [ -f packaging/android/app/google-services.json ]; then
             ./packaging/android/gradlew -p packaging/android uploadCrashlyticsSymbolFilePlayRelease
           fi
-          ./packaging/android/gradlew -p packaging/android assembleFossRelease -Pfoss=true
     artifacts:
       - packaging/android/app/build/outputs/bundle/playRelease/*.aab
       - packaging/android/app/build/outputs/apk/play/release/*.apk
-      - packaging/android/app/build/outputs/apk/foss/release/*.apk
     publishing:
       google_play:
         credentials: $GCP_SERVICE_ACCOUNT_KEY
         track: internal
+
+  android-foss:
+    name: OliViewer Android FOSS (APK)
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    cache:
+      cache_paths:
+        - $HOME/.cargo/registry
+        - $HOME/.cargo/git
+        - $HOME/.cargo/bin/cargo-ndk
+        - $HOME/.gradle/caches
+        - $CM_BUILD_DIR/target
+    environment:
+      java: 17
+      android_signing:
+        - "ecostura"
+      groups:
+        - brand_config
+      vars:
+        PACKAGE_NAME: com.oliveiralands.oliviewer
+        ANDROID_ABI: arm64-v8a
+        ANDROID_PLATFORM: 26
+    scripts:
+      - name: Restore optional brand.local.json
+        script: |
+          if [ -n "${BRAND_LOCAL_JSON:-}" ]; then
+            printf '%s' "$BRAND_LOCAL_JSON" | base64 -D > brand.local.json
+          fi
+      - name: Install Rust toolchain and cargo-ndk
+        script: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl https://sh.rustup.rs -sSf | sh -s -- -y --default-toolchain stable
+          fi
+          rustup target add aarch64-linux-android
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk --locked
+          fi
+      - name: Build Rust Android native library
+        script: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo ndk -t "$ANDROID_ABI" --platform "$ANDROID_PLATFORM" -o packaging/android/app/src/main/jniLibs build --lib -p aurora-viewer --release --locked
+      - name: Copy libc++_shared.so and strip native libs
+        script: |
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          NDK_DIR=$(ls -d "$SDK_DIR"/ndk/* 2>/dev/null | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+          if [ -z "$NDK_DIR" ] && [ -n "${ANDROID_NDK_ROOT:-}" ]; then
+            NDK_DIR="$ANDROID_NDK_ROOT"
+          fi
+          LIBCXX=$(find "$NDK_DIR/toolchains/llvm/prebuilt" -name "libc++_shared.so" -path "*/aarch64-linux-android/*" | head -n 1)
+          mkdir -p packaging/android/app/src/main/jniLibs/arm64-v8a
+          cp "$LIBCXX" packaging/android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+          LLVM_STRIP=$(find "$NDK_DIR/toolchains/llvm/prebuilt" -name "llvm-strip" | head -n 1)
+          if [ -n "$LLVM_STRIP" ]; then
+            "$LLVM_STRIP" --strip-unneeded packaging/android/app/src/main/jniLibs/arm64-v8a/*.so
+          fi
+      - name: Set up key.properties
+        script: |
+          if [ -n "${CM_KEYSTORE_PATH:-}" ]; then
+            cat > "$CM_BUILD_DIR/packaging/android/key.properties" <<EOF
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyPassword=$CM_KEY_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          storeFile=$CM_KEYSTORE_PATH
+          EOF
+          fi
+      - name: Build signed FOSS Android APK
+        script: |
+          chmod +x packaging/android/gradlew
+          ./packaging/android/gradlew -p packaging/android assembleFossRelease -Pfoss=true
+    artifacts:
+      - packaging/android/app/build/outputs/apk/foss/release/*.apk
 
   ios-release:
     name: OliViewer iOS Release (IPA)
