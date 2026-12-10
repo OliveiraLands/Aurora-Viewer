@@ -9975,6 +9975,14 @@ impl App {
         if crate::touch::FormFactor::is_touch_device() {
             let usable = ui::layout::usable_rect(&self.egui_ctx);
             let claimed = self.touch_pad.handle_touch(touch.phase, touch.id, pos, usable);
+            if !matches!(touch.phase, winit::event::TouchPhase::Moved) {
+                // DIAG(mobile-hud-touch)
+                log::info!(
+                    "DIAG touch_pad {:?} id={} at {pos:?} usable={usable:?} claimed={claimed}",
+                    touch.phase,
+                    touch.id
+                );
+            }
             self.touch_nav.set_reserved_finger(self.touch_pad.active_finger());
             if claimed {
                 return;
@@ -28436,6 +28444,22 @@ impl ApplicationHandler for App {
             return;
         }
         let ui_touch_active = self.ui_takes_pointer() || !self.in_world();
+        // DIAG(mobile-hud-touch): temporary probe, removed before the PR
+        if let WindowEvent::Touch(touch) = &event
+            && !matches!(touch.phase, winit::event::TouchPhase::Moved)
+        {
+            log::info!(
+                "DIAG touch {:?} id={} at {:?}: ui_takes_pointer={} in_world={} over_egui={} wants_pointer={} cursor_pos={:?}",
+                touch.phase,
+                touch.id,
+                touch.location,
+                self.ui_takes_pointer(),
+                self.in_world(),
+                self.egui_ctx.is_pointer_over_egui(),
+                self.egui_ctx.egui_wants_pointer_input(),
+                self.cursor_pos,
+            );
+        }
         let Some(g) = self.gfx.as_mut() else {
             return;
         };
@@ -29046,6 +29070,10 @@ impl ApplicationHandler for App {
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         crate::crash::pumped();
         if self.ui_takes_pointer() || self.mobile_vr.enabled {
+            if self.touch_pad.active_finger().is_some() {
+                // DIAG(mobile-hud-touch)
+                log::info!("DIAG about_to_wait clears an active touch pad (ui_takes_pointer)");
+            }
             self.touch_nav.clear();
             self.touch_pad.clear();
             if crate::touch::FormFactor::is_touch_device()

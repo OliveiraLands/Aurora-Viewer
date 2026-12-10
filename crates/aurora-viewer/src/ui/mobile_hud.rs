@@ -136,6 +136,39 @@ impl MobileHudState {
         if !FormFactor::is_touch_device() {
             return action;
         }
+        // DIAG(mobile-hud-touch): temporary probe, removed before the PR
+        if let Some(pos) = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten()) {
+            let order: Vec<String> = ctx.memory(|m| {
+                m.layer_ids()
+                    .filter(|l| matches!(l.order, egui::Order::Foreground | egui::Order::Tooltip | egui::Order::Middle))
+                    .map(|l| format!("{:?}/{:?}", l.order, l.id))
+                    .collect()
+            });
+            let n = order.len();
+            log::info!(
+                "DIAG mobile-hud press at {pos:?}: menu_open={} layer_at={:?} over_egui={} wants_pointer={} bar_ratio={} top_layers={:?}",
+                self.menu_open,
+                ctx.layer_id_at(pos),
+                ctx.is_pointer_over_egui(),
+                ctx.egui_wants_pointer_input(),
+                crate::ui::bar_scale::ratio(ctx),
+                &order[n.saturating_sub(8)..],
+            );
+            for name in [
+                "mobile_main_menu_backdrop",
+                "mobile_main_menu_drawer",
+                "mobile_hud_top",
+                "mobile_action_cluster",
+            ] {
+                let layer = egui::LayerId::new(egui::Order::Foreground, Id::unique(name));
+                log::info!(
+                    "DIAG   {name}: id={:?} rect={:?} transform={:?}",
+                    layer.id,
+                    ctx.memory(|m| m.area_rect(layer.id)),
+                    ctx.layer_transform_to_global(layer)
+                );
+            }
+        }
         let layout = ResponsiveLayout::from_ctx(ctx);
         if layout.ime_visible() && !self.menu_open {
             return action;
@@ -507,6 +540,7 @@ impl MobileHudState {
                 let (_, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
                 ui.painter().rect_filled(screen, 0.0, Color32::from_black_alpha(105));
                 if resp.clicked() {
+                    log::info!("DIAG mobile-hud backdrop clicked -> close_menu"); // DIAG(mobile-hud-touch)
                     self.close_menu();
                 }
             });
@@ -634,6 +668,7 @@ impl MobileHudState {
                                     }
                                     let label = crate::ui::toolbar::label(&entry.button);
                                     if mobile_menu_row(ui, p, info.icons, entry, label, None, row_h).clicked() {
+                                        log::info!("DIAG mobile-hud row clicked: {}", entry.button.command); // DIAG(mobile-hud-touch)
                                         if entry.group {
                                             crate::touch::trigger_haptic(crate::touch::HapticKind::Tap);
                                             self.menu_path.push((entry.button.command.clone(), label.to_owned()));
