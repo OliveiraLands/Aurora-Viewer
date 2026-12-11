@@ -503,8 +503,11 @@ impl MobileHudState {
         let drawer_rect = main_menu_drawer_rect(layout, bar_h);
 
         // Translucent tap-away backdrop behind the drawer.
+        // Order::Middle keeps it below the drawer (Order::Foreground) so taps on
+        // menu rows are captured by the drawer, not the backdrop. Drags are
+        // consumed here so they don't pass through to the 3D world.
         egui::Area::new(Id::unique("mobile_main_menu_backdrop"))
-            .order(egui::Order::Foreground)
+            .order(egui::Order::Middle)
             .fixed_pos(screen.min)
             .show(ctx, |ui| {
                 let (_, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
