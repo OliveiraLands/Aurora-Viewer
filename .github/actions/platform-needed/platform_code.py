@@ -1,6 +1,6 @@
 """Does a change touch Rust code of a platform's own?
 
-Usage: platform_code.py <macos|linux> <base> <head>
+Usage: platform_code.py <macos|linux|android> <base> <head>
 
 Prints the first file whose change is platform code and exits 0, or exits 1
 when none is. A changed line counts when it, a line near it, or one of the
@@ -20,6 +20,9 @@ import sys
 PATTERNS = {
     "macos": r"cfg!?\([^)]*(macos|apple|unix|not\((windows|any|target_os))",
     "linux": r"cfg!?\([^)]*(linux|unix|freebsd|not\((windows|any|target_os))",
+    # Android is a unix target too; `not(target_os = "android")` names it
+    # as well, and such a change can break its build all the same
+    "android": r"cfg!?\([^)]*(android|unix|not\((windows|any|target_os))",
 }
 NEAR = 5
 

@@ -1,7 +1,7 @@
 name: Platform needed?
 description: >
   needed=true when the change can build or behave differently on the given
-  platform (macos or linux), so that the macOS and Linux jobs only work
+  platform (macos, linux or android), so that the macOS and Linux jobs only work
   when they can find something: Windows builds and tests every change, and
   the macOS runners (five per organisation, shared by every pull request
   and queue entry) were the merge queue's bottleneck. A push to main gets
@@ -9,7 +9,7 @@ description: >
   misses. Needs a full checkout (fetch-depth 0).
 inputs:
   platform:
-    description: "macos or linux"
+    description: "macos, linux or android"
     required: true
 outputs:
   needed:
@@ -38,6 +38,11 @@ runs:
             own='^(crates/aurora-render/|packaging/macos/|\.github/workflows/macos\.yml$)|\.wgsl$' ;;
           linux)
             own='^(packaging/linux/|\.github/workflows/ci\.yml$)' ;;
+          # Android: its app (Gradle, Java, manifest), the renderer and its
+          # shaders (drawn through OpenGL ES by default there), the viewer's
+          # Android and mobile modules, and its own workflow and script
+          android)
+            own='^(crates/aurora-render/|packaging/android/|crates/aurora-viewer/src/(android|mobile)|scripts/android-|\.github/workflows/android\.yml$)|\.wgsl$' ;;
           *)
             echo "::error::unknown platform '$PLATFORM'"
             exit 1 ;;
