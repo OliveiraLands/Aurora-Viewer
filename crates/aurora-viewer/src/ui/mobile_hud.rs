@@ -35,6 +35,9 @@ pub struct MobileHudState {
     menu_path: Vec<(String, String)>,
     /// Live search query inside the mobile main menu drawer.
     menu_query: String,
+    /// Rects that tap-away clicks should not close the menu over
+    /// (e.g. touch-pad jump/crouch buttons that sit behind the backdrop).
+    pub tap_away_exclude_rects: Vec<Rect>,
 }
 
 impl MobileHudState {
@@ -507,7 +510,15 @@ impl MobileHudState {
                 let (_, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
                 ui.painter().rect_filled(screen, 0.0, Color32::from_black_alpha(105));
                 if resp.clicked() {
-                    self.close_menu();
+                    let pointer_pos = ctx.input(|i| i.pointer.hover_pos()).unwrap_or(Pos2::ZERO);
+                    if !drawer_rect.contains(pointer_pos)
+                        && !self
+                            .tap_away_exclude_rects
+                            .iter()
+                            .any(|r| r.contains(pointer_pos))
+                    {
+                        self.close_menu();
+                    }
                 }
             });
 

@@ -21972,6 +21972,12 @@ impl App {
                         icons: Some(icons),
                         menu_layout: self.settings.toolbar.as_ref().map(|t| &t.menu_layout),
                     };
+                    self.mobile_hud.tap_away_exclude_rects = self
+                        .touch_pad
+                        .last_primary_rect
+                        .into_iter()
+                        .chain(self.touch_pad.last_down_rect.iter().copied())
+                        .collect();
                     let hud_act = self.mobile_hud.show(ui.ctx(), &p, &hud_ctx);
                     if hud_act.open_chat {
                         self.chat_ui.conv_focus_request = true;
