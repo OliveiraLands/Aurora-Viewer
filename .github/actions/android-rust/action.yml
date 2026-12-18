@@ -1,0 +1,45 @@
+name: Android Rust toolchain
+description: >
+  Prepares a GitHub Linux runner to cross-compile the viewer for Android:
+  room on the disk, the Rust version of rust-toolchain.toml with the
+  Android target (env ANDROID_ABI) and clippy, cargo-ndk (env
+  CARGO_NDK_VERSION), and ANDROID_NDK_HOME on the runner's newest NDK. Run
+  it right after the checkout, before the Rust cache.
+
+runs:
+  using: composite
+  steps:
+    # the Android build folder takes about as much room as the runner has
+    # free: the .NET, Haskell and CodeQL folders the jobs never use make room
+    # (the Android SDK stays, the APK job needs it)
+    - name: Disk space
+      shell: bash
+      run: |
+        df -h /
+        sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+        df -h /
+    - name: Rust and cargo-ndk
+      shell: bash
+      run: |
+        case "$ANDROID_ABI" in
+          arm64-v8a) triple=aarch64-linux-android ;;
+          x86_64) triple=x86_64-linux-android ;;
+          *) echo "::error::unknown ANDROID_ABI '$ANDROID_ABI'"; exit 1 ;;
+        esac
+        rustup toolchain install --profile minimal --no-self-update
+        rustup component add clippy
+        rustup target add "$triple"
+        cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+    - name: Android NDK
+      shell: bash
+      run: |
+        ndk="${ANDROID_NDK_LATEST_HOME:-}"
+        if [ -z "$ndk" ] || [ ! -d "$ndk" ]; then
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2> /dev/null | sort -V | tail -n 1)
+        fi
+        if [ -z "$ndk" ]; then
+          echo "::error::no Android NDK on this runner"
+          exit 1
+        fi
+        echo "NDK: $ndk"
+        echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
