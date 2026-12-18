@@ -15423,3 +15423,9 @@ game-control-action-boom-down = Descer câmera ↓
 game-control-action-escape = Esc
 picker-local-newest = Mais recentes primeiro
 picker-local-name = Nome A–Z
+
+photo-ar-tip = Câmera em Realidade Aumentada (mostra apenas os avatares sobre a câmera do celular)
+photo-ar-unsupported-tip = Filtro de câmera RA indisponível neste dispositivo (requer câmera, sensor de rotação e pelo menos 2,5 GB de RAM)
+photo-ar-permission-denied = A permissão da câmera é necessária para o modo RA
+photo-ar-recenter = Recentralizar
+photo-ar-distance = Distância

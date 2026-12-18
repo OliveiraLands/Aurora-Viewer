@@ -18271,3 +18271,9 @@ import-li-reason-near = Fixé par le téléchargement : surtout le niveau { $lev
 import-li-reason-download = Fixé par le téléchargement : les données que les viewers chargent pour l’afficher.
 import-li-reason-physics = Fixé par la physique : sa forme de collision est lourde à simuler.
 import-li-levels-head = D’où vient le poids du téléchargement
+
+photo-ar-tip = Arrière-plan caméra RA (affiche uniquement les avatars sur la caméra du téléphone)
+photo-ar-unsupported-tip = Le filtre caméra RA est indisponible sur cet appareil (nécessite une caméra, un capteur de rotation et au moins 2,5 Go de RAM)
+photo-ar-permission-denied = L'autorisation de la caméra est requise pour le mode RA
+photo-ar-recenter = Recentrer
+photo-ar-distance = Distance

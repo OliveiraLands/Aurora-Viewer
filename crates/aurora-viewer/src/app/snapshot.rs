@@ -333,6 +333,16 @@ pub(super) struct Snapshots {
     pub(super) isolate_picks: Vec<(u64, super::photo_isolate::Pick)>,
     pub(super) isolate_point: Option<((f32, f32), super::photo_isolate::Pick)>,
     pub(super) isolate_hover: Option<Uuid>,
+    /// AR camera background filter state.
+    pub(super) ar_active: bool,
+    pub(super) ar_renderer_active: bool,
+    pub(super) ar_frame_gen: u64,
+    pub(super) ar_prev_isolate: Option<(crate::snapshot::isolate::Mode, bool)>,
+    pub(super) ar_prev_first_person: bool,
+    pub(super) ar_anchor_pos: glam::Vec3,
+    pub(super) ar_anchor_yaw: f32,
+    pub(super) ar_sensor_yaw_offset: Option<f32>,
+    pub(super) ar_distance: f32,
 }
 
 impl Snapshots {
@@ -630,6 +640,15 @@ impl Default for Snapshots {
             isolate_picks: Vec::new(),
             isolate_point: None,
             isolate_hover: None,
+            ar_active: false,
+            ar_renderer_active: false,
+            ar_frame_gen: 0,
+            ar_prev_isolate: None,
+            ar_prev_first_person: false,
+            ar_anchor_pos: glam::Vec3::ZERO,
+            ar_anchor_yaw: 0.0,
+            ar_sensor_yaw_offset: None,
+            ar_distance: 0.0,
         }
     }
 }
@@ -968,6 +987,13 @@ impl App {
             job.size = (w, h);
             job.pixels = px;
             log::info!("photo: reduced to {w} x {h} in {} ms", t0.elapsed().as_millis());
+        }
+        if self.snapshots.ar_active
+            && job.cutout
+            && let Some(cam) = crate::ar_camera::latest_frame()
+        {
+            crate::ar_camera::composite_over_camera(job.size, &mut job.pixels, &cam);
+            job.cutout = false;
         }
         match job.purpose {
             Purpose::Preview => {
@@ -2806,6 +2832,9 @@ LUT_3D_SIZE {n}
             self.snapshots.reel.quick.close();
         }
         if !self.panels.snapshot {
+            if self.snapshots.ar_active {
+                self.ar_set_active(false);
+            }
             // (a closed window leaves the 360° format, and its panorama is let go)
             self.snapshots.ui.set_pano(false);
             self.capture_360.release_shown();

@@ -18265,3 +18265,9 @@ import-li-reason-near = Set by the download: mostly the { $level } level, seen f
 import-li-reason-download = Set by the download: the data viewers stream to show it.
 import-li-reason-physics = Set by physics: its collision shape is heavy to simulate.
 import-li-levels-head = Where the download weight comes from
+
+photo-ar-tip = AR camera background (shows only avatars over your phone's camera)
+photo-ar-unsupported-tip = AR camera filter is unavailable on this device (requires camera, rotation sensor, and at least 2.5 GB RAM)
+photo-ar-permission-denied = Camera permission is required for AR mode
+photo-ar-recenter = Recenter
+photo-ar-distance = Distance

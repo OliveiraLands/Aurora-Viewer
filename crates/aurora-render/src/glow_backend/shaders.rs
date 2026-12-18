@@ -1584,7 +1584,8 @@ vec3 linear_to_srgb_post(vec3 c) {
 }
 
 void main() {
-    vec3 lit = max(texture(u_scene_tex, v_uv).rgb, vec3(0.0));
+    vec4 scene_px = texture(u_scene_tex, v_uv);
+    vec3 lit = max(scene_px.rgb, vec3(0.0));
     if (u_has_bloom > 0.5) {
         lit += texture(u_bloom_tex, v_uv).rgb * 0.75;
     }
@@ -1599,6 +1600,6 @@ void main() {
     if (abs(u_legacy_gamma - 1.0) > 1e-4) {
         srgb = vec3(1.0) - pow(max(vec3(1.0) - srgb, vec3(0.0)), vec3(u_legacy_gamma));
     }
-    f_color = vec4(clamp(srgb, vec3(0.0), vec3(1.0)), 1.0);
+    f_color = vec4(clamp(srgb, vec3(0.0), vec3(1.0)), scene_px.a);
 }
 "#;

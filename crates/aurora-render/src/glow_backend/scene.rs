@@ -694,6 +694,7 @@ impl GlowScene {
         picks: &[(u64, u32, u32)],
         mobile_stereo: bool,
         second_view: Option<crate::second_view::SecondViewJob>,
+        ar_bg_active: bool,
     ) -> (u32, Option<Vec3>, Vec<(u64, Option<Vec3>)>) {
         let stereo_right = if mobile_stereo { second_view } else { None };
         let eye_w = if stereo_right.is_some() {
@@ -749,6 +750,7 @@ impl GlowScene {
             shadow_dist,
             if stereo_right.is_some() { None } else { hover },
             if stereo_right.is_some() { &[] } else { picks },
+            ar_bg_active,
         );
         draws += eye_draws;
 
@@ -777,6 +779,7 @@ impl GlowScene {
                 shadow_dist,
                 None,
                 &[],
+                ar_bg_active,
             );
             draws += r_draws;
         }
@@ -856,6 +859,7 @@ impl GlowScene {
         shadow_dist: f32,
         hover: Option<(u32, u32)>,
         picks: &[(u64, u32, u32)],
+        ar_bg_active: bool,
     ) -> (u32, Option<Vec3>, Vec<(u64, Option<Vec3>)>) {
         let vp = params.proj * params.view;
         let inv_vp = vp.inverse();
@@ -883,8 +887,12 @@ impl GlowScene {
             gl.disable(glow::SCISSOR_TEST);
             gl.color_mask(true, true, true, true);
             gl.depth_mask(true);
-            let clear = params.clear_color.to_array();
-            gl.clear_color(clear[0], clear[1], clear[2], 0.0);
+            if params.cutout {
+                gl.clear_color(0.0, 0.0, 0.0, 0.0);
+            } else {
+                let clear = params.clear_color.to_array();
+                gl.clear_color(clear[0], clear[1], clear[2], 0.0);
+            }
             gl.clear_depth_f32(0.0);
             gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
             gl.front_face(glow::CCW);
@@ -1106,7 +1114,7 @@ impl GlowScene {
 
             // 9. Bloom/Glow + Unified Post-Processing Pass to default framebuffer (0)
             if let Some(targets) = &self.targets {
-                self.render_post_process(targets, out_x, out_y, out_w, out_h, params);
+                self.render_post_process(targets, out_x, out_y, out_w, out_h, params, ar_bg_active);
             }
         }
 
@@ -1517,6 +1525,7 @@ impl GlowScene {
         out_w: u32,
         out_h: u32,
         params: &FrameParams,
+        ar_bg_active: bool,
     ) {
         let gl = &self.gl;
         let exposure = params.exposure.max(0.05);
@@ -1564,6 +1573,12 @@ impl GlowScene {
             // 4. Final Tonemap + sRGB encode -> Default Framebuffer (0)
             gl.bind_framebuffer(glow::FRAMEBUFFER, None);
             gl.viewport(out_x, out_y, out_w.max(1) as i32, out_h.max(1) as i32);
+            if ar_bg_active {
+                gl.enable(glow::BLEND);
+                gl.blend_func(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA);
+            } else {
+                gl.disable(glow::BLEND);
+            }
             gl.use_program(Some(self.post_prog));
             gl.active_texture(glow::TEXTURE0);
             gl.bind_texture(glow::TEXTURE_2D, Some(targets.scene_color));
@@ -1575,8 +1590,11 @@ impl GlowScene {
             gl.uniform_1_f32(self.post_u_tonemapper.as_ref(), tonemapper);
             gl.uniform_1_f32(self.post_u_tonemap_mix.as_ref(), params.tonemap_mix.clamp(0.0, 1.0));
             gl.uniform_1_f32(self.post_u_legacy_gamma.as_ref(), legacy_gamma);
-            gl.uniform_1_f32(self.post_u_has_bloom.as_ref(), if use_bloom { 1.0 } else { 0.0 });
+            gl.uniform_1_f32(self.post_u_has_bloom.as_ref(), if use_bloom && !ar_bg_active { 1.0 } else { 0.0 });
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            if ar_bg_active {
+                gl.disable(glow::BLEND);
+            }
         }
     }
 

@@ -17,6 +17,7 @@ mod allocator;
 mod alt_codes;
 #[cfg(target_os = "android")]
 mod android;
+mod ar_camera;
 mod ao;
 mod app;
 mod atomic_file;

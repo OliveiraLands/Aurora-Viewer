@@ -131,6 +131,7 @@ impl App {
     /// Each frame, before it is laid out: the depth that came back under
     /// the AF point, the hunt, the lens in AF-C and MF, the histogram.
     pub(super) fn viewfinder_frame(&mut self, renderer: &mut Renderer) {
+        self.ar_frame_update(renderer);
         self.camera_presets_demo(renderer.size());
         // the focal length is the photo's: the view's own comes back when
         // the viewfinder closes
@@ -1123,6 +1124,10 @@ impl App {
             preset_object,
             posing: self.ik_editor.open && self.ik_editor.posing(),
             reel: &reel,
+            ar_supported: crate::ar_camera::is_supported(),
+            ar_active: self.snapshots.ar_active,
+            ar_permission_denied: crate::ar_camera::permission_denied(),
+            ar_distance: self.snapshots.ar_distance,
         };
         // the demo aims at the own avatar's face, then shoots
         let (aim, shoot) = self.photo_demo_viewfinder();
@@ -1186,6 +1191,9 @@ impl App {
                     }
                 }
                 Out::Reel(a) => self.photo_reel_action(a, renderer),
+                Out::ArToggle => self.ar_set_active(!self.snapshots.ar_active),
+                Out::ArRecenter => self.ar_recenter(),
+                Out::ArDistance(d) => self.snapshots.ar_distance = d.clamp(-6.0, 6.0),
                 Out::Exit => self.panels.snapshot = false,
             }
         }
@@ -1193,6 +1201,90 @@ impl App {
 }
 
 impl App {
+    pub(super) fn ar_set_active(&mut self, on: bool) {
+        if on && !crate::ar_camera::is_supported() {
+            return;
+        }
+        if self.snapshots.ar_active == on {
+            return;
+        }
+        self.snapshots.ar_active = on;
+        if on {
+            self.snapshots.ar_prev_first_person = self.camera.mouselook();
+            if self.camera.free().is_some() {
+                self.snapshots.ui.free.on = false;
+                self.photo_free_camera();
+            }
+            self.camera.change_to_mouselook(&mut self.world.agent, &self.settings.camera, false);
+            self.camera.snap();
+            let iso = &mut self.world.photo_isolation;
+            self.snapshots.ar_prev_isolate = Some((iso.mode, iso.transparent));
+            iso.set_mode(crate::snapshot::isolate::Mode::AllAvatars);
+            iso.set_transparent(true);
+            iso.set_picking(false);
+            self.snapshots.ar_frame_gen = 0;
+            self.snapshots.ar_distance = 0.0;
+            self.ar_recenter();
+            crate::ar_camera::set_active(true);
+        } else {
+            crate::ar_camera::set_active(false);
+            if let Some((mode, transparent)) = self.snapshots.ar_prev_isolate.take() {
+                let iso = &mut self.world.photo_isolation;
+                iso.set_mode(mode);
+                iso.set_transparent(transparent);
+            }
+            if !self.snapshots.ar_prev_first_person {
+                self.vf_first_person(false);
+            }
+        }
+    }
+
+    fn ar_recenter(&mut self) {
+        self.snapshots.ar_anchor_pos = self.camera.position;
+        self.snapshots.ar_anchor_yaw = self.world.agent.yaw;
+        self.snapshots.ar_sensor_yaw_offset = None;
+    }
+
+    fn ar_frame_update(&mut self, renderer: &mut Renderer) {
+        if !self.snapshots.ar_active {
+            if self.snapshots.ar_renderer_active {
+                renderer.clear_ar_background();
+                self.snapshots.ar_renderer_active = false;
+            }
+            return;
+        }
+        if !self.panels.snapshot {
+            self.ar_set_active(false);
+            if self.snapshots.ar_renderer_active {
+                renderer.clear_ar_background();
+                self.snapshots.ar_renderer_active = false;
+            }
+            return;
+        }
+        if let Some(frame) = crate::ar_camera::latest_frame_if_newer(self.snapshots.ar_frame_gen) {
+            self.snapshots.ar_frame_gen = frame.generation;
+            renderer.set_ar_background(frame.width, frame.height, &frame.rgba);
+            self.snapshots.ar_renderer_active = true;
+        }
+        if let Some(orient) = crate::ar_camera::latest_orientation() {
+            // Android remapped coordinates: X east/right, Y north/up, -Z forward.
+            // Map horizontal forward into yaw and apply relative to recentered anchor.
+            let sensor_yaw = orient.forward.y.atan2(orient.forward.x);
+            let offset = *self.snapshots.ar_sensor_yaw_offset.get_or_insert(sensor_yaw);
+            let yaw = self.snapshots.ar_anchor_yaw + (sensor_yaw - offset);
+            let horiz = orient.forward.truncate().length().max(1e-4);
+            let pitch = orient.forward.z.atan2(horiz).clamp(-1.45, 1.45);
+            self.world.agent.yaw = yaw;
+            self.world.agent.pitch = crate::agent::clamp_pitch(pitch);
+            if self.snapshots.ar_distance.abs() > 1e-4 {
+                let cos_p = pitch.cos();
+                let sl_forward = glam::Vec3::new(yaw.cos() * cos_p, yaw.sin() * cos_p, pitch.sin());
+                self.camera.position += sl_forward * self.snapshots.ar_distance;
+                self.camera.target = self.camera.position + sl_forward * 5.0;
+            }
+        }
+    }
+
     /// What the camera presets panel asks (`ppp`: pixels per point).
     fn vf_preset(&mut self, o: Preset, ppp: f32) {
         use super::photo_isolate::Pick;

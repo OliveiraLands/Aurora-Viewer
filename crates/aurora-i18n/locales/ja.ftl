@@ -17979,3 +17979,9 @@ import-li-reason-near = ダウンロードの重さで決まっています：�
 import-li-reason-download = ダウンロードの重さで決まっています：表示のためにビューアーが受信するデータです。
 import-li-reason-physics = 物理の重さで決まっています：衝突形状のシミュレーションが重くなっています。
 import-li-levels-head = ダウンロードの重さの内訳
+
+photo-ar-tip = ARカメラ背景（スマートフォンのカメラ映像の上にアバターのみを表示）
+photo-ar-unsupported-tip = この端末ではARカメラフィルターを利用できません（カメラ、回転センサー、2.5 GB以上のRAMが必要です）
+photo-ar-permission-denied = ARモードにはカメラの権限が必要です
+photo-ar-recenter = リセット
+photo-ar-distance = 距離

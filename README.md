@@ -79,6 +79,7 @@ OliViewer adds a native mobile target (`packaging/android/`, `packaging/ios/`, `
   - **Left-Handed Layout, Haptics, Sensitivity & Opacity:** All persisted separately in `mobile_settings.json` (`ui/mobile_prefs.rs`) so desktop settings stay untouched.
   - **UI Long-Press Right-Click:** Touch-friendly context menus, compact small-screen dialogs/bottom sheets, fallback close button, and IME-aware chat composer with Android window insets / display cutout support.
 - **Mobile VR (Android):** Cardboard / phone-in-headset stereoscopic mode (`mobile_vr.rs`) with Android sensor head tracking, side-by-side stereo rendering on both **Vulkan** and **OpenGL ES 3.0+**, recenter/exit controls, and a dedicated VR dock button.
+- **AR Camera Photo Filter (Android, FOSS-safe):** Photo mode **AR** dock button (`ar_camera.rs`, `AuroraActivity.java`) using standard Android `Camera2` + `SensorManager` rotation vectors (zero Google/ARCore libraries, fully compatible with the `foss` flavor) to composite avatars over the live phone camera feed, with recenter and distance controls, composite photo capture, and automatic disabling on low-end devices (no camera/rotation sensor, `isLowRamDevice()`, or < 2.5 GB RAM).
 
 ### Android Packaging, CI & Telemetry
 - **Target SDK 36 & Native Symbols:** R8 mapping and embedded native debug symbols for readable crash reports.

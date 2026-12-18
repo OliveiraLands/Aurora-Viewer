@@ -1552,6 +1552,18 @@ impl Renderer {
     /// the range of its joints, at the end or in the place of a mesh gone),
     /// unless the buffer had to grow. The whole list sent again for every
     /// new rigged mesh was megabytes a frame while a crowd loads.
+    pub fn set_ar_background(&mut self, width: u32, height: u32, rgba: &[u8]) {
+        if let RendererBackend::Glow(glow) = &mut self.backend {
+            glow.set_ar_background(width, height, rgba);
+        }
+    }
+
+    pub fn clear_ar_background(&mut self) {
+        if let RendererBackend::Glow(glow) = &mut self.backend {
+            glow.clear_ar_background();
+        }
+    }
+
     /// Call even with no dirty ranges to retry a failed allocation.
     pub fn set_skin_binds(&mut self, binds: &[SkinBind], dirty: &[std::ops::Range<usize>]) {
         let size = std::mem::size_of::<SkinBind>();
